@@ -1,0 +1,43 @@
+/* Program Almanac design tokens.
+ *
+ * Extracted from docs/design/mockup-almanac.html — the light, editorial
+ * "premium sports annual" palette and type treatment. Variable names mirror the
+ * mockup so its markup ports over directly. Every screen consumes these; nothing
+ * hard-codes a hex value.
+ *
+ * DATAVIZ RULE: a status color is never shown alone. Components must always pair
+ * a --s-* color with its text label (e.g. the "Elite" band beside the glyph).
+ */
+:root {
+  /* Surfaces */
+  --paper: #f5efe2; /* page background */
+  --card: #fbf7ee; /* raised card / panel */
+
+  /* Rules & hairlines */
+  --rule: #e0d6c1; /* light divider */
+  --rule-2: #d0c4a8; /* heavier divider / double-rule */
+
+  /* Ink & text */
+  --ink: #211c14; /* primary text */
+  --muted: #6d6250; /* secondary text */
+  --faint: #9a8f79; /* labels, meta, eyebrows */
+  --lead: #2c2618; /* serif lead / assessment prose */
+
+  /* Accents */
+  --garnet: #7d1330; /* section headers, drop emphasis */
+  --gold: #a9791f; /* secondary accent */
+
+  /* Status ramp — health bands. Always render WITH a text label. */
+  --s-elite: #2f6f52;
+  --s-good: #5b7b3a;
+  --s-adeq: #9a7a25;
+  --s-thin: #b5652a;
+  --s-crit: #a53131;
+
+  /* Component surfaces */
+  --rail-track: #e9e0cd; /* unfilled track behind the score meter */
+
+  /* Type families (see styles/fonts.css for the bundled @font-face rules) */
+  --serif: "Fraunces", Georgia, serif;
+  --body: "Hanken Grotesk", system-ui, sans-serif;
+}

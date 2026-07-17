@@ -1,11 +1,86 @@
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain, dialog } from "electron";
 import { join } from "node:path";
+import { analyzeRoster } from "../src/analytics/engine.js";
+import { buildFacts } from "../src/ai/facts.js";
+import { BriefingService } from "../src/ai/service.js";
+import { ClaudeProseProvider } from "../src/ai/claude.js";
+import { GROUP_NAMES } from "../src/analytics/config.js";
+import type { AnalyzeResult, GroupView } from "./api-types.js";
+
+// --- Engine bridge ----------------------------------------------------------
+// Runs the pure-TS roster engine + AI briefing layer in the (Node-capable) main
+// process and flattens the result into the fixed AnalyzeResult wire contract the
+// renderer consumes. The engine reads the save-export folder from disk via fs,
+// which is only available here — never in the sandboxed renderer.
+async function analyze(folder: string): Promise<AnalyzeResult> {
+  try {
+    const analysis = analyzeRoster(folder);
+    const facts = buildFacts(analysis);
+
+    // With an API key present, render prose through Claude; otherwise the
+    // service is fully deterministic. Guardrails + per-group fallback live
+    // inside BriefingService, so a bad LLM response never poisons the output.
+    const service = process.env["ANTHROPIC_API_KEY"]
+      ? new BriefingService(new ClaudeProseProvider())
+      : new BriefingService();
+
+    const briefs = await service.brief(facts);
+    const briefByGroup = new Map(briefs.map((b) => [b.group, b]));
+
+    const groups: GroupView[] = analysis.groups.map((g) => {
+      const brief = briefByGroup.get(g.group);
+      return {
+        group: g.group,
+        name: GROUP_NAMES[g.group],
+        count: g.count,
+        topOverall: g.topOverall,
+        score: g.score,
+        status: g.status,
+        windows: g.windows,
+        graduating: g.graduating,
+        bestReturner: g.bestReturner,
+        prose: brief?.prose ?? "",
+        proseSource: brief?.source ?? "deterministic",
+        players: g.players.map((p) => ({
+          firstName: p.firstName,
+          lastName: p.lastName,
+          position: p.position,
+          overall: p.overall,
+          schoolYear: p.schoolYear,
+          redshirt: p.redshirt,
+          dev: p.dev,
+        })),
+        subscores: g.subscores,
+      };
+    });
+
+    return {
+      team: analysis.team,
+      season: analysis.season,
+      stage: analysis.stage,
+      rosterSize: analysis.rosterSize,
+      usingLlm: briefs.some((b) => b.source === "llm"),
+      groups,
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    throw new Error(`Roster analysis failed: ${message}`);
+  }
+}
 
 // --- IPC handlers -----------------------------------------------------------
-// Minimal bridge probe: the renderer calls window.api.ping() and the main
-// process answers "pong". This proves the contextBridge + IPC wiring works.
-// Real engine channels (analyzeRoster, briefings, ...) get registered here later.
-ipcMain.handle("ping", () => "pong");
+// Every privileged channel is registered here and mirrored by a typed method in
+// electron/preload.ts. The renderer never touches ipcRenderer directly.
+
+// Opens the OS directory picker; resolves to the chosen path or null if cancelled.
+ipcMain.handle("pickFolder", async (): Promise<string | null> => {
+  const result = await dialog.showOpenDialog({ properties: ["openDirectory"] });
+  if (result.canceled || result.filePaths.length === 0) return null;
+  return result.filePaths[0];
+});
+
+// Analyzes a save-export folder and returns the flattened AnalyzeResult.
+ipcMain.handle("analyze", (_event, folder: string) => analyze(folder));
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
