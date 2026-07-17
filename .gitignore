@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build output
+dist/
+dist-electron/
+out/
+build/
+release/
+*.tsbuildinfo
+
+# Test / coverage
+coverage/
+.vitest/
+
+# Dynasty save exports — large (~250MB), user-specific, never commit
+# The engine reads these at runtime via a user-selected folder.
+export/
+*.dynasty
+saves/
+**/DYNASTY-*/
+
+# Local test fixtures (real save data) — keep out of the repo
+tests/fixtures/save-export/
+
+# Env / secrets
+.env
+.env.local
+.env.*.local
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
