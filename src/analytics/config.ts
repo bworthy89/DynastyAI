@@ -27,3 +27,7 @@ export type Status = typeof STATUS_BANDS[number]["status"];
 
 /** OVR -> 0..100 quality. 50->0, 90->100, clamped. */
 export const qualityFromOvr = (ovr: number) => Math.max(0, Math.min(100, (ovr - 50) * 2.5));
+
+/** OVR at/above which a player counts as real depth rather than walk-on filler.
+ *  Depth adequacy counts only players at this level or better. */
+export const REPLACEMENT_OVR = 68;

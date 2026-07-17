@@ -42,7 +42,7 @@ exports[`analyzeRoster (golden, FSU fixture) > matches the locked snapshot (scor
     "count": 5,
     "group": "TE",
     "recommendation": "Target three TE — 4 of 5 depart within two years (best projected returner 73).",
-    "score": 74,
+    "score": 66,
     "status": "Good",
     "windows": {
       "next": "Thin",
@@ -53,13 +53,13 @@ exports[`analyzeRoster (golden, FSU fixture) > matches the locked snapshot (scor
   {
     "count": 14,
     "group": "OL",
-    "recommendation": "OL is healthy — no action needed near-term.",
+    "recommendation": "Target one OL — 5 of 14 depart within two years (best projected returner 79).",
     "score": 82,
     "status": "Elite",
     "windows": {
       "next": "Good",
       "now": "Elite",
-      "plusTwo": "Good",
+      "plusTwo": "Adequate",
     },
   },
   {
@@ -81,7 +81,7 @@ exports[`analyzeRoster (golden, FSU fixture) > matches the locked snapshot (scor
     "score": 81,
     "status": "Elite",
     "windows": {
-      "next": "Good",
+      "next": "Adequate",
       "now": "Elite",
       "plusTwo": "Adequate",
     },
@@ -113,13 +113,13 @@ exports[`analyzeRoster (golden, FSU fixture) > matches the locked snapshot (scor
   {
     "count": 5,
     "group": "ST",
-    "recommendation": "Target two ST — 3 of 5 depart within two years (best projected returner 74).",
+    "recommendation": "Target three ST — 3 of 5 depart within two years (best projected returner 74).",
     "score": 76,
     "status": "Good",
     "windows": {
-      "next": "Good",
+      "next": "Adequate",
       "now": "Good",
-      "plusTwo": "Thin",
+      "plusTwo": "Critical",
     },
   },
 ]

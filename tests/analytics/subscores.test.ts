@@ -11,9 +11,14 @@ describe("subscores", () => {
     const s = starterQuality([mk(60), mk(90), mk(70), mk(80)], 3);
     expect(Math.round(s)).toBe(75);
   });
-  it("depthAdequacy is count/target*100, but heavily penalized below starter count", () => {
-    expect(depthAdequacy(9, { starters: 5, target: 9 })).toBe(100);
-    expect(depthAdequacy(3, { starters: 5, target: 9 })).toBeLessThan(40); // below starters
+  it("depthAdequacy counts only quality bodies (>= replacement OVR) vs target, penalized below starter count", () => {
+    const nine = Array.from({ length: 9 }, () => mk(75)); // 9 quality bodies, target 9
+    expect(depthAdequacy(nine, { starters: 5, target: 9 })).toBe(100);
+    const thin = [mk(75), mk(75), mk(75)]; // only 3 bodies, below 5 starters
+    expect(depthAdequacy(thin, { starters: 5, target: 9 })).toBeLessThan(40);
+    // 9 raw bodies but 7 are below replacement (60) -> only 2 quality bodies -> 2/9 -> ~22
+    const padded = [mk(75), mk(75), ...Array.from({ length: 7 }, () => mk(60))];
+    expect(depthAdequacy(padded, { starters: 5, target: 9 })).toBeLessThan(40);
   });
   it("backupQuality scores the tier behind the starters", () => {
     // starters=1 -> backups are ranks 2..target; here just the 70 -> quality 50

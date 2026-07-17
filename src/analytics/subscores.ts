@@ -1,5 +1,5 @@
 import type { Player } from "../domain/types.js";
-import { qualityFromOvr } from "./config.js";
+import { qualityFromOvr, REPLACEMENT_OVR } from "./config.js";
 
 const byOvrDesc = (a: Player, b: Player) => b.overall - a.overall;
 const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0);
@@ -9,9 +9,10 @@ export function starterQuality(group: Player[], starters: number): number {
   return avg(top.map((p) => qualityFromOvr(p.overall)));
 }
 
-export function depthAdequacy(count: number, t: { starters: number; target: number }): number {
-  if (count < t.starters) return (count / t.starters) * 40; // can't even field it
-  return Math.min(100, (count / t.target) * 100);
+export function depthAdequacy(players: Player[], t: { starters: number; target: number }): number {
+  if (players.length < t.starters) return (players.length / t.starters) * 40; // can't even field it (raw bodies)
+  const qualityBodies = players.filter((p) => p.overall >= REPLACEMENT_OVR).length;
+  return Math.min(100, (qualityBodies / t.target) * 100);
 }
 
 export function backupQuality(group: Player[], starters: number, target: number): number {

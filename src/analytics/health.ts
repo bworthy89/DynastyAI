@@ -16,7 +16,7 @@ export function groupHealth(group: GroupKey, players: Player[]): GroupHealth {
   const t = GROUP_TARGETS[group];
   const sub = {
     starterQuality: starterQuality(players, t.starters),
-    depth: depthAdequacy(players.length, t),
+    depth: depthAdequacy(players, t),
     backupQuality: backupQuality(players, t.starters, t.target),
     future: futureOutlook(players),
   };
