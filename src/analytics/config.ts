@@ -1,0 +1,29 @@
+export type GroupKey = "QB" | "RB" | "WR" | "TE" | "OL" | "DL" | "LB" | "CB" | "S" | "ST";
+
+export const POSITION_TO_GROUP: Record<string, GroupKey> = {
+  QB: "QB", HB: "RB", FB: "RB", WR: "WR", TE: "TE",
+  LT: "OL", LG: "OL", C: "OL", RG: "OL", RT: "OL",
+  LE: "DL", RE: "DL", DT: "DL",
+  LOLB: "LB", ROLB: "LB", MLB: "LB", LB: "LB",
+  CB: "CB", SS: "S", FS: "S", K: "ST", P: "ST",
+};
+
+// starters = players who see meaningful field time; target = healthy roster count
+export const GROUP_TARGETS: Record<GroupKey, { starters: number; target: number }> = {
+  QB: { starters: 1, target: 3 }, RB: { starters: 2, target: 4 },
+  WR: { starters: 3, target: 7 }, TE: { starters: 2, target: 4 },
+  OL: { starters: 5, target: 9 }, DL: { starters: 4, target: 8 },
+  LB: { starters: 3, target: 7 }, CB: { starters: 2, target: 6 },
+  S:  { starters: 2, target: 5 }, ST: { starters: 2, target: 3 },
+};
+
+export const WEIGHTS = { starterQuality: 0.35, depth: 0.30, backupQuality: 0.20, future: 0.15 };
+
+export const STATUS_BANDS = [
+  { min: 80, status: "Elite" }, { min: 65, status: "Good" },
+  { min: 50, status: "Adequate" }, { min: 35, status: "Thin" }, { min: 0, status: "Critical" },
+] as const;
+export type Status = typeof STATUS_BANDS[number]["status"];
+
+/** OVR -> 0..100 quality. 50->0, 90->100, clamped. */
+export const qualityFromOvr = (ovr: number) => Math.max(0, Math.min(100, (ovr - 50) * 2.5));
