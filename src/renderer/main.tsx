@@ -7,6 +7,7 @@ import { App } from "./App";
 import "./styles/tokens.css";
 import "./styles/fonts.css";
 import "./styles/base.css";
+import "./styles/screens.css";
 
 const container = document.getElementById("root");
 if (!container) {
