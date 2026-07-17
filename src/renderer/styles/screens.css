@@ -157,16 +157,36 @@ h1.title {
   color: inherit;
   background: transparent;
   border: 0;
-  appearance: none;
-  cursor: pointer;
   transition: background 0.15s ease;
 }
 .entry:hover {
   background: linear-gradient(90deg, rgba(125, 19, 48, 0.03), transparent);
 }
-.entry:focus-visible {
+
+/* Dedicated, keyboard-accessible disclosure — keeps the scouting prose and the
+   rest of the entry as ordinary selectable text (not trapped inside a button). */
+.disclose-btn {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: 0;
+  padding: 2px 0;
+  font-family: var(--body);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--garnet);
+  cursor: pointer;
+}
+.disclose-btn:hover {
+  color: var(--ink);
+}
+.disclose-btn:focus-visible {
   outline: 2px solid var(--garnet);
-  outline-offset: -2px;
+  outline-offset: 3px;
 }
 
 .pos {

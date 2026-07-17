@@ -89,25 +89,24 @@ export function LedgerEntry({
 
   return (
     <div className="entry-wrap" style={{ animationDelay: `${index * 55}ms` }}>
-      <button
-        type="button"
-        className="entry"
-        aria-expanded={open}
-        aria-controls={detailId}
-        onClick={() => setOpen((v) => !v)}
-      >
+      <div className="entry">
         <div className="pos">
           <span className="rank">{String(rank).padStart(2, "0")}</span>
           <div>
-            <h2>
-              {group.name}
-              <span className={`disclose${open ? " is-open" : ""}`} aria-hidden="true">
-                ›
-              </span>
-            </h2>
+            <h2>{group.name}</h2>
             <div className="meta">
               {group.count} scholarship · top {group.topOverall} OVR
             </div>
+            <button
+              type="button"
+              className="disclose-btn"
+              aria-expanded={open}
+              aria-controls={detailId}
+              onClick={() => setOpen((v) => !v)}
+            >
+              {open ? "Hide depth chart" : "Depth chart"}
+              <span className={`disclose${open ? " is-open" : ""}`} aria-hidden="true">›</span>
+            </button>
           </div>
         </div>
 
@@ -139,7 +138,7 @@ export function LedgerEntry({
             <span className="arc-end">+2yr</span>
           </div>
         </div>
-      </button>
+      </div>
 
       {open ? (
         <div className="detail" id={detailId} role="region" aria-label={`${group.name} detail`}>
