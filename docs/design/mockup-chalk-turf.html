@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chalk & Turf — Roster Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil:wght@500;700;800&family=Big+Shoulders:wght@400;600;700;800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --turf:#123a20; --turf-2:#0e3019; --turf-hi:#17492a; --chalk:#eef4ea; --chalk-dim:#a9c1a8;
+    --line:rgba(238,244,234,.16); --line-2:rgba(238,244,234,.32);
+    --garnet:#e0234e; --gold:#ecc35a;
+    --s-elite:#63d9a2; --s-good:#a9de6b; --s-adeq:#ecc35a; --s-thin:#f0954e; --s-crit:#f0605f;
+    --disp:'Big Shoulders',system-ui,sans-serif; --stencil:'Big Shoulders Stencil',system-ui,sans-serif;
+    --body:'Hanken Grotesk',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    color:var(--chalk);font-family:var(--body);font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased;
+    background:
+      repeating-linear-gradient(90deg, transparent 0 119px, var(--line) 119px 120px),
+      linear-gradient(180deg,var(--turf) 0%, var(--turf-2) 100%);
+    background-attachment:fixed;
+  }
+  /* hash marks + chalk grain */
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;
+    background:
+      repeating-linear-gradient(0deg, transparent 0 39px, rgba(238,244,234,.05) 39px 40px);
+    opacity:.4}
+  .wrap{max-width:1220px;margin:0 auto;padding:30px 40px 60px}
+
+  .score-strip{display:flex;align-items:center;gap:20px;padding-bottom:20px;border-bottom:2px solid var(--line-2)}
+  .helmet{width:56px;height:56px;border-radius:12px;background:radial-gradient(circle at 35% 30%,var(--garnet),#8c1330);
+    display:grid;place-items:center;font-family:var(--disp);font-weight:800;font-size:24px;color:#fff;
+    box-shadow:0 0 0 2px rgba(238,244,234,.25), 0 8px 20px rgba(0,0,0,.35)}
+  h1{font-family:var(--stencil);font-weight:800;font-size:40px;letter-spacing:.02em;text-transform:uppercase;line-height:.9}
+  .subline{font-family:var(--disp);font-weight:600;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-top:6px}
+  .scoreboard{margin-left:auto;display:flex;gap:2px;align-items:stretch}
+  .sb{background:rgba(0,0,0,.28);border:1px solid var(--line);padding:8px 16px;text-align:center;min-width:66px}
+  .sb .n{font-family:var(--disp);font-weight:800;font-size:24px;line-height:1}
+  .sb .l{font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--chalk-dim);margin-top:3px}
+
+  .callout{display:flex;align-items:center;gap:12px;margin:22px 0 6px}
+  .callout .tag{font-family:var(--disp);font-weight:700;font-size:14px;letter-spacing:.2em;text-transform:uppercase}
+  .callout .tag .x{color:var(--garnet)}
+  .callout .l{flex:1;border-top:2px dashed var(--line-2)}
+  .callout em{font-style:normal;font-size:10px;letter-spacing:.08em;color:var(--chalk-dim);text-transform:uppercase}
+
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:14px}
+  .card{position:relative;border:2px solid var(--line);border-radius:4px;padding:16px 18px;
+    background:linear-gradient(180deg,rgba(23,73,42,.5),rgba(14,48,25,.4));overflow:hidden}
+  .card::after{content:"";position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;
+    border:2px dashed var(--line);opacity:.5}
+  .card .arrow{position:absolute;right:14px;bottom:12px;color:var(--line-2);font-size:22px}
+  .cardtop{display:flex;align-items:center;gap:14px}
+  .pos{font-family:var(--disp);font-weight:800;font-size:38px;line-height:.85;letter-spacing:.02em}
+  .pos small{display:block;font-family:var(--body);font-weight:600;font-size:10px;color:var(--chalk-dim);letter-spacing:.06em;margin-top:3px}
+  .big{margin-left:auto;text-align:right}
+  .big .n{font-family:var(--disp);font-weight:800;font-size:44px;line-height:.8}
+  .badge{display:inline-flex;align-items:center;gap:6px;font-family:var(--disp);font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase;margin-top:4px}
+  .badge .d{width:9px;height:9px;border-radius:2px}
+
+  .yardline{margin:14px 0 10px}
+  .yardline .track{height:12px;border-radius:2px;background:rgba(0,0,0,.3);position:relative;overflow:hidden;
+    background-image:repeating-linear-gradient(90deg,transparent 0 9px, rgba(238,244,234,.12) 9px 10px)}
+  .yardline .fill{height:100%;border-radius:2px;position:relative}
+
+  .drive{display:flex;align-items:center;gap:7px;margin-top:12px}
+  .drive .lbl{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--chalk-dim)}
+  .cone{width:24px;height:24px;display:grid;place-items:center;font-family:var(--disp);font-weight:800;font-size:12px;border-radius:4px;color:#0e2a17}
+  .arw{color:var(--chalk-dim);font-size:12px}
+
+  .play{margin-top:12px;font-size:12.5px;line-height:1.4;color:#dceada}
+  .play b{color:#fff;font-weight:700}
+  .play .snap{font-family:var(--disp);font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:11px;color:var(--gold)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="score-strip">
+    <div class="helmet">FS</div>
+    <div>
+      <h1>Florida State</h1>
+      <div class="subline">Seminoles · 2026 · Preseason · The Depth Chart Board</div>
+    </div>
+    <div class="scoreboard">
+      <div class="sb"><div class="n">85</div><div class="l">Roster</div></div>
+      <div class="sb"><div class="n">73</div><div class="l">Health</div></div>
+      <div class="sb"><div class="n" style="color:var(--gold)">4.5★</div><div class="l">Prestige</div></div>
+    </div>
+  </div>
+
+  <div class="callout">
+    <div class="tag"><span class="x">✕</span> Position Room Grades <span class="x">○</span></div>
+    <div class="l"></div>
+    <em>2-yr arc = returning players only</em>
+  </div>
+
+  <div class="grid" id="grid"></div>
+</div>
+
+<script>
+const S={
+  Elite:{c:'var(--s-elite)',g:'▲'}, Good:{c:'var(--s-good)',g:'●'}, Adequate:{c:'var(--s-adeq)',g:'●'},
+  Thin:{c:'var(--s-thin)',g:'▼'}, Critical:{c:'var(--s-crit)',g:'▼'}
+};
+const data=[
+  {g:'RB',name:'Running Back',sc:86,st:'Elite',cnt:4,top:89,w:['Elite','Good','Critical'],snap:'Sign 3',play:'Best room on the field today — but <b>3 of 4 gone by 2028.</b> Reload the backfield.'},
+  {g:'WR',name:'Wide Receiver',sc:80,st:'Elite',cnt:8,top:92,w:['Elite','Good','Good'],snap:'Hold',play:'A <b>92 at the top</b> and eight deep. Youth keeps it healthy downfield.'},
+  {g:'DL',name:'Defensive Line',sc:79,st:'Good',cnt:14,top:86,w:['Good','Good','Good'],snap:'Hold',play:'Fourteen deep, young, and no two-year worry. <b>Real trench depth.</b>'},
+  {g:'CB',name:'Cornerback',sc:76,st:'Good',cnt:10,top:82,w:['Good','Good','Good'],snap:'Hold',play:'Ten corners, even ages. <b>Quiet strength</b> on the back end.'},
+  {g:'OL',name:'Offensive Line',sc:71,st:'Good',cnt:14,top:87,w:['Good','Adequate','Thin'],snap:'Sign 2',play:'87 tackle anchors it, but <b>5 of 14 depart</b> — the wall thins by 2028.'},
+  {g:'QB',name:'Quarterback',sc:70,st:'Good',cnt:5,top:77,w:['Good','Good','Good'],snap:'Stable',play:'No star, five arms, steady eligibility. <b>Position is settled.</b>'},
+  {g:'LB',name:'Linebacker',sc:69,st:'Good',cnt:12,top:83,w:['Good','Thin','Critical'],snap:'Sign 3',play:'Looks fine now — <b>6 of 12 leave.</b> Hidden cliff at the second level.'},
+  {g:'S',name:'Safety',sc:69,st:'Good',cnt:8,top:81,w:['Good','Adequate','Adequate'],snap:'Sign 1',play:'An 81 leads a group that <b>softens but holds</b> over two cycles.'},
+  {g:'ST',name:'Special Teams',sc:63,st:'Adequate',cnt:5,top:77,w:['Adequate','Thin','Critical'],snap:'Sign 3',play:'Fine today, <b>exposed by 2028</b> — 3 of 5 specialists walk.'},
+  {g:'TE',name:'Tight End',sc:54,st:'Adequate',cnt:5,top:80,w:['Adequate','Thin','Critical'],snap:'Sign 3',play:'80 up top, then a <b>drop to 66.</b> Weakest room — 4 of 5 gone.'},
+];
+const grid=document.getElementById('grid');
+data.forEach((d,i)=>{
+  const s=S[d.st];
+  const drive=d.w.map((w,j)=>`<div class="cone" style="background:${S[w].c}">${S[w].g}</div>${j<2?'<span class="arw">›</span>':''}`).join('');
+  const el=document.createElement('div');el.className='card';
+  el.innerHTML=`
+    <div class="cardtop">
+      <div class="pos">${d.g}<small>${d.name.toUpperCase()} · ${d.cnt} DEEP · TOP ${d.top}</small></div>
+      <div class="big"><div class="n" style="color:${s.c}">${d.sc}</div>
+        <div class="badge" style="color:${s.c}"><span class="d" style="background:${s.c}"></span>${d.st}</div></div>
+    </div>
+    <div class="yardline"><div class="track"><div class="fill" style="width:${d.sc}%;background:linear-gradient(90deg,${s.c}aa,${s.c})"></div></div></div>
+    <div class="drive"><span class="lbl">Now</span>${drive}<span class="lbl">+2yr</span>
+       <span style="margin-left:auto" class="play"><span class="snap">▶ ${d.snap}</span></span></div>
+    <div class="play">${d.play}</div>
+    <div class="arrow">↘</div>`;
+  grid.appendChild(el);
+  el.animate([{opacity:0,transform:'translateY(12px) scale(.99)'},{opacity:1,transform:'none'}],
+    {duration:460,delay:i*50,easing:'cubic-bezier(.2,.7,.2,1)',fill:'backwards'});
+});
+</script>
+</body>
+</html>

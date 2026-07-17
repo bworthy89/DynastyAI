@@ -30,6 +30,9 @@ tests/fixtures/save-export/
 .env.local
 .env.*.local
 
+# Generated self-contained mockups (fonts inlined) — regenerate with scripts/embed-fonts.mjs
+*.embedded.html
+
 # Editor / OS
 .vscode/*
 !.vscode/extensions.json
