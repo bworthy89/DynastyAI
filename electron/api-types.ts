@@ -46,7 +46,26 @@ export interface KeyStatus {
   source: "saved" | "env" | "none";
 }
 
-/** The full result of analyzing one save-export folder. */
+/** One Dynasty-Points allocation line in the Blueprint recommendation. */
+export interface BlueprintLineView {
+  key: string; // "facilities" | "rosterNil" | "recruitsNil" | "staff"
+  label: string;
+  pct: number; // whole %, the 4 lines sum to 100
+  score: number; // raw 0..100 value score
+  reason: string;
+}
+
+/** The Dynasty Blueprint recommendation: how to allocate program budget. */
+export interface BlueprintView {
+  budget: number;
+  remaining: number;
+  spent: number;
+  lines: BlueprintLineView[]; // sorted by pct desc
+  topLineKey: string; // the biggest marginal gain
+  note: string;
+}
+
+/** The full result of analyzing one save. */
 export interface AnalyzeResult {
   team: string;
   season: number;
@@ -54,4 +73,5 @@ export interface AnalyzeResult {
   rosterSize: number;
   usingLlm: boolean; // true if any group's prose came from the LLM
   groups: GroupView[]; // in the engine's group order
+  blueprint: BlueprintView; // Dynasty Points allocation advice
 }

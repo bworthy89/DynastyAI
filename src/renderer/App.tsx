@@ -1,22 +1,22 @@
 import { useState } from "react";
 import type { AnalyzeResult } from "../../electron/api-types";
 import { FolderSelect } from "./screens/FolderSelect";
-import { RosterLedger } from "./screens/RosterLedger";
+import { AnalyzedView } from "./screens/AnalyzedView";
 
 /**
- * DynastyAI app shell — a tiny two-state machine (no router, no store needed for
- * two screens): the folder-select cover, then the Program Ledger once a save has
- * been analyzed. State carries the AnalyzeResult and the folder it came from.
+ * DynastyAI app shell — a tiny state machine (no router, no store needed): the
+ * folder-select cover, then the analyzed view (Ledger + Blueprint tabs) once a
+ * save has been analyzed. State carries the AnalyzeResult and its source path.
  */
-type View = { view: "select" } | { view: "ledger"; data: AnalyzeResult; folder: string };
+type View = { view: "select" } | { view: "analyzed"; data: AnalyzeResult; folder: string };
 
 export function App(): React.JSX.Element {
   const [state, setState] = useState<View>({ view: "select" });
 
-  if (state.view === "ledger") {
+  if (state.view === "analyzed") {
     return (
-      <RosterLedger
-        // Remount per folder so the entry fade-in replays on a fresh save.
+      <AnalyzedView
+        // Remount per save so the entry fade-ins replay on a fresh load.
         key={state.folder}
         data={state.data}
         onReopen={() => setState({ view: "select" })}
@@ -24,9 +24,5 @@ export function App(): React.JSX.Element {
     );
   }
 
-  return (
-    <FolderSelect
-      onLoaded={(data, folder) => setState({ view: "ledger", data, folder })}
-    />
-  );
+  return <FolderSelect onLoaded={(data, folder) => setState({ view: "analyzed", data, folder })} />;
 }

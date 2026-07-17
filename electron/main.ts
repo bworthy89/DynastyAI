@@ -69,6 +69,7 @@ async function analyzeWith(provider: RecordProvider): Promise<AnalyzeResult> {
       rosterSize: analysis.rosterSize,
       usingLlm: briefs.some((b) => b.source === "llm"),
       groups,
+      blueprint: analysis.blueprint,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

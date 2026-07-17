@@ -7,13 +7,7 @@ import { LedgerEntry } from "./LedgerEntry";
 // Prestige / national rank / win-loss from the mockup are placeholders v1 does
 // not compute, so they are omitted, not faked.
 
-export function RosterLedger({
-  data,
-  onReopen,
-}: {
-  data: AnalyzeResult;
-  onReopen: () => void;
-}): React.JSX.Element {
+export function RosterLedger({ data }: { data: AnalyzeResult }): React.JSX.Element {
   // Sort a copy so we never mutate the engine's group order.
   const ranked = [...data.groups].sort((a, b) => b.score - a.score);
 
@@ -36,12 +30,7 @@ export function RosterLedger({
             {data.season} · {data.stage} Edition
           </span>
         </div>
-        <div className="mast-head">
-          <h1 className="title">The Program Ledger</h1>
-          <button type="button" className="ghost-btn" onClick={onReopen}>
-            Open another save…
-          </button>
-        </div>
+        <h1 className="title">The Program Ledger</h1>
         <p className="dek">
           A position-by-position reckoning of what {data.team} has, and what it is about to lose.
         </p>
