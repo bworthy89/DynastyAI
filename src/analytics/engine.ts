@@ -1,5 +1,4 @@
-import { buildTableIndex } from "../parser/table-resolver.js";
-import { loadRecords } from "../parser/load-table.js";
+import { jsonFolderProvider, type RecordProvider } from "../parser/source.js";
 import { findUserTeam } from "../domain/normalize-team.js";
 import { rosterForTeam } from "../domain/normalize-player.js";
 import { groupRoster } from "./position-groups.js";
@@ -11,13 +10,19 @@ import type { GroupKey } from "./config.js";
 const PLAYER_UID = 1612938518, TEAM_UID = 3359508968, SEASON_UID = 3123991521;
 const GROUP_ORDER: GroupKey[] = ["QB", "RB", "WR", "TE", "OL", "DL", "LB", "CB", "S", "ST"];
 
-export type RosterAnalysis = ReturnType<typeof analyzeRoster>;
+export type RosterAnalysis = ReturnType<typeof analyzeFromProvider>;
 
-export function analyzeRoster(folder: string) {
-  const idx = buildTableIndex(folder);
-  const season = loadRecords(idx, SEASON_UID)[0];
-  const team = findUserTeam(loadRecords(idx, TEAM_UID));
-  const roster = rosterForTeam(loadRecords(idx, PLAYER_UID), team.teamIndex);
+/** Read the exported JSON folder and analyze it. */
+export function analyzeRoster(folder: string): RosterAnalysis {
+  return analyzeFromProvider(jsonFolderProvider(folder));
+}
+
+/** Core analysis — source-agnostic. Works with any RecordProvider (JSON folder
+ *  or a live franchise save). */
+export function analyzeFromProvider(provider: RecordProvider) {
+  const season = provider.records(SEASON_UID)[0];
+  const team = findUserTeam(provider.records(TEAM_UID));
+  const roster = rosterForTeam(provider.records(PLAYER_UID), team.teamIndex);
 
   const now = groupRoster(roster);
   const next = groupRoster(advanceYear(roster));
