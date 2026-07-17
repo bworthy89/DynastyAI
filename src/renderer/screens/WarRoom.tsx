@@ -59,7 +59,7 @@ export function WarRoom({ data }: { data: AnalyzeResult }): React.JSX.Element {
             Ranked Targets
             <div className="l" />
             <span className="sec-note">
-              top {board.recruits.length} of {board.totalOnRadar} you hold standing with
+              the {board.recruits.length} highest-value of {board.totalOnRadar} prospects that list you as a school
             </span>
           </div>
 
