@@ -25,8 +25,10 @@ export const STATUS_BANDS = [
 ] as const;
 export type Status = typeof STATUS_BANDS[number]["status"];
 
-/** OVR -> 0..100 quality. 50->0, 90->100, clamped. */
-export const qualityFromOvr = (ovr: number) => Math.max(0, Math.min(100, (ovr - 50) * 2.5));
+/** OVR -> 0..100 quality. 65->0, 90->100, clamped.
+ *  Steep by design: an 80 (average starter) is 60, not elite; only 90+ maxes out.
+ *  This is what makes group scores discriminate rather than clustering at Elite. */
+export const qualityFromOvr = (ovr: number) => Math.max(0, Math.min(100, (ovr - 65) * 4));
 
 /** OVR at/above which a player counts as real depth rather than walk-on filler.
  *  Depth adequacy counts only players at this level or better. */
