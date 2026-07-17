@@ -1,5 +1,11 @@
 export type GroupKey = "QB" | "RB" | "WR" | "TE" | "OL" | "DL" | "LB" | "CB" | "S" | "ST";
 
+export const GROUP_NAMES: Record<GroupKey, string> = {
+  QB: "Quarterback", RB: "Running Back", WR: "Wide Receiver", TE: "Tight End",
+  OL: "Offensive Line", DL: "Defensive Line", LB: "Linebacker", CB: "Cornerback",
+  S: "Safety", ST: "Special Teams",
+};
+
 export const POSITION_TO_GROUP: Record<string, GroupKey> = {
   QB: "QB", HB: "RB", FB: "RB", WR: "WR", TE: "TE",
   LT: "OL", LG: "OL", C: "OL", RG: "OL", RT: "OL",

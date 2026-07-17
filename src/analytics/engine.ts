@@ -11,6 +11,8 @@ import type { GroupKey } from "./config.js";
 const PLAYER_UID = 1612938518, TEAM_UID = 3359508968, SEASON_UID = 3123991521;
 const GROUP_ORDER: GroupKey[] = ["QB", "RB", "WR", "TE", "OL", "DL", "LB", "CB", "S", "ST"];
 
+export type RosterAnalysis = ReturnType<typeof analyzeRoster>;
+
 export function analyzeRoster(folder: string) {
   const idx = buildTableIndex(folder);
   const season = loadRecords(idx, SEASON_UID)[0];
@@ -26,7 +28,10 @@ export function analyzeRoster(folder: string) {
     const windows = { now: h.status, next: groupHealth(g, next[g]).status, plusTwo: groupHealth(g, plusTwo[g]).status };
     const graduating = now[g].length - plusTwo[g].length;
     const bestReturner = plusTwo[g].reduce((m, p) => Math.max(m, p.overall), 0);
-    return { ...h, windows, players: now[g],
+    const devTalentReturning = now[g].filter(
+      (p) => p.schoolYear !== "Senior" && (p.dev === "College_Impact" || p.dev === "College_Star"),
+    ).length;
+    return { ...h, windows, players: now[g], graduating, bestReturner, devTalentReturning,
       recommendation: recommendForGroup(g, windows, { graduating, count: now[g].length, bestReturner }) };
   });
 
