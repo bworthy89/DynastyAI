@@ -1,6 +1,9 @@
 import { app, BrowserWindow, ipcMain, dialog } from "electron";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { analyzeRoster } from "../src/analytics/engine.js";
+import { analyzeFromProvider } from "../src/analytics/engine.js";
+import { jsonFolderProvider, type RecordProvider } from "../src/parser/source.js";
+import { franchiseSaveProvider } from "../src/parser/franchise-source.js";
 import { buildFacts } from "../src/ai/facts.js";
 import { BriefingService } from "../src/ai/service.js";
 import { ClaudeProseProvider } from "../src/ai/claude.js";
@@ -10,11 +13,12 @@ import type { AnalyzeResult, GroupView } from "./api-types.js";
 // --- Engine bridge ----------------------------------------------------------
 // Runs the pure-TS roster engine + AI briefing layer in the (Node-capable) main
 // process and flattens the result into the fixed AnalyzeResult wire contract the
-// renderer consumes. The engine reads the save-export folder from disk via fs,
-// which is only available here — never in the sandboxed renderer.
-async function analyze(folder: string): Promise<AnalyzeResult> {
+// renderer consumes. Both a raw save file and an exported JSON folder feed the
+// same engine via a RecordProvider — file I/O is only available here, never in
+// the sandboxed renderer.
+async function analyzeWith(provider: RecordProvider): Promise<AnalyzeResult> {
   try {
-    const analysis = analyzeRoster(folder);
+    const analysis = analyzeFromProvider(provider);
     const facts = buildFacts(analysis);
 
     // With an API key present, render prose through Claude; otherwise the
@@ -68,9 +72,33 @@ async function analyze(folder: string): Promise<AnalyzeResult> {
   }
 }
 
+/** Default the save picker to the game's saves folder if we can find it. */
+function defaultSavesDir(): string {
+  const docs = app.getPath("documents");
+  const saves = join(docs, "EA SPORTS College Football 27", "saves");
+  return existsSync(saves) ? saves : docs;
+}
+
 // --- IPC handlers -----------------------------------------------------------
 // Every privileged channel is registered here and mirrored by a typed method in
 // electron/preload.ts. The renderer never touches ipcRenderer directly.
+
+// Opens the OS file picker at the saves folder; resolves to the chosen save file
+// path or null if cancelled. Dynasty saves are extensionless, so no filter.
+ipcMain.handle("pickSave", async (): Promise<string | null> => {
+  const result = await dialog.showOpenDialog({
+    properties: ["openFile"],
+    defaultPath: defaultSavesDir(),
+    title: "Open a College Football 27 dynasty save",
+  });
+  if (result.canceled || result.filePaths.length === 0) return null;
+  return result.filePaths[0];
+});
+
+// Parses a raw dynasty save file (read-only) and returns the analysis.
+ipcMain.handle("analyzeSave", async (_event, filePath: string) =>
+  analyzeWith(await franchiseSaveProvider(filePath)),
+);
 
 // Opens the OS directory picker; resolves to the chosen path or null if cancelled.
 ipcMain.handle("pickFolder", async (): Promise<string | null> => {
@@ -79,8 +107,8 @@ ipcMain.handle("pickFolder", async (): Promise<string | null> => {
   return result.filePaths[0];
 });
 
-// Analyzes a save-export folder and returns the flattened AnalyzeResult.
-ipcMain.handle("analyze", (_event, folder: string) => analyze(folder));
+// Analyzes a save-export JSON folder (the alternative to a raw save file).
+ipcMain.handle("analyze", (_event, folder: string) => analyzeWith(jsonFolderProvider(folder)));
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({

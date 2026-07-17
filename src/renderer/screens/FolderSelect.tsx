@@ -6,7 +6,7 @@ import type { AnalyzeResult } from "../../../electron/api-types";
 // and can take a couple of seconds, so a loading state is shown throughout, and
 // on success the detected identity is confirmed briefly before the ledger opens.
 
-const LAST_FOLDER_KEY = "dynastyai.lastFolder";
+const LAST_FOLDER_KEY = "dynastyai.lastSave";
 const CONFIRM_MS = 950;
 
 type Phase = "idle" | "loading" | "confirming" | "error";
@@ -38,7 +38,7 @@ export function FolderSelect({
     setPending(folder);
     setPhase("loading");
     try {
-      const result = await window.api.analyze(folder);
+      const result = await window.api.analyzeSave(folder);
       try {
         localStorage.setItem(LAST_FOLDER_KEY, folder);
       } catch {
@@ -56,9 +56,9 @@ export function FolderSelect({
   }
 
   async function handleOpen(): Promise<void> {
-    const dir = await window.api.pickFolder();
-    if (!dir) return;
-    await runAnalyze(dir);
+    const savePath = await window.api.pickSave();
+    if (!savePath) return;
+    await runAnalyze(savePath);
   }
 
   const busy = phase === "loading" || phase === "confirming";
@@ -72,8 +72,8 @@ export function FolderSelect({
         </div>
         <h1 className="cover-title">DynastyAI</h1>
         <p className="dek">
-          Open a College Football dynasty save and read the program the way a scout would — position
-          by position, this year and the next two.
+          Open your College Football 27 dynasty save and read the program the way a scout would —
+          position by position, this year and the next two. Your save is read, never changed.
         </p>
 
         <div className="cover-actions">
@@ -113,7 +113,8 @@ export function FolderSelect({
             <div className="notice-h">Could not read that save</div>
             <p className="notice-body">{error}</p>
             <p className="notice-hint">
-              Choose the folder that holds the exported save tables, then try again.
+              Pick your dynasty save file — usually in Documents\EA SPORTS College Football 27\saves
+              (a file like DYNASTY-…-AUTOSAVE), then try again.
             </p>
           </div>
         ) : null}

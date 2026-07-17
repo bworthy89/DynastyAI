@@ -6,10 +6,17 @@ import type { AnalyzeResult } from "./api-types.js";
 // The renderer never touches ipcRenderer directly. Data shapes come from the
 // shared electron/api-types.ts contract so preload and renderer can't drift.
 const api = {
+  /** Opens a file-picker at the game's saves folder. Resolves to the chosen save
+   *  file path, or null if cancelled. */
+  pickSave: (): Promise<string | null> => ipcRenderer.invoke("pickSave"),
+
+  /** Parses a raw dynasty save file (read-only) and resolves to the roster result. */
+  analyzeSave: (filePath: string): Promise<AnalyzeResult> => ipcRenderer.invoke("analyzeSave", filePath),
+
   /** Opens a directory-picker dialog. Resolves to the chosen path, or null if cancelled. */
   pickFolder: (): Promise<string | null> => ipcRenderer.invoke("pickFolder"),
 
-  /** Analyzes a save-export folder and resolves to the flattened roster result. */
+  /** Analyzes a save-export JSON folder and resolves to the flattened roster result. */
   analyze: (folder: string): Promise<AnalyzeResult> => ipcRenderer.invoke("analyze", folder),
 };
 
