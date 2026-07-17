@@ -997,3 +997,180 @@ footer em {
   line-height: 1.5;
   color: var(--muted);
 }
+
+/* ── War Room ─────────────────────────────────────────────────────────────── */
+.wr-head,
+.wr-row {
+  display: grid;
+  grid-template-columns: 66px 1fr 54px 120px 122px 62px;
+  gap: 16px;
+  align-items: center;
+}
+.wr-head {
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--rule-2);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.wr-head .wr-c {
+  text-align: center;
+}
+.wr-rows {
+  display: flex;
+  flex-direction: column;
+}
+.wr-entry {
+  border-bottom: 1px solid var(--rule);
+  animation: entry-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wr-entry {
+    animation: none;
+  }
+}
+.wr-row {
+  padding: 13px 0;
+}
+.wr-pri {
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+  font-variation-settings: "opsz" 40;
+  color: var(--ink);
+}
+.wr-prospect {
+  min-width: 0;
+}
+.wr-name {
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 17px;
+  font-variation-settings: "opsz" 28;
+  line-height: 1.2;
+}
+.wr-stars {
+  color: var(--gold);
+  letter-spacing: 1px;
+}
+.wr-pos {
+  font-family: var(--body);
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--garnet);
+  border: 1px solid var(--rule-2);
+  border-radius: 3px;
+  padding: 1px 5px;
+  margin: 0 4px 0 2px;
+  vertical-align: middle;
+}
+.wr-meta {
+  font-size: 11px;
+  color: var(--faint);
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.wr-win {
+  text-align: center;
+  font-family: var(--body);
+  font-weight: 600;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.wr-rec {
+  font-family: var(--body);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+.wr-rec.tone-pos {
+  color: var(--s-elite);
+}
+.wr-rec.tone-neutral {
+  color: var(--muted);
+}
+.wr-rec.tone-warn {
+  color: var(--s-adeq);
+}
+.wr-rec.tone-neg {
+  color: var(--s-crit);
+}
+.wr-why {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: transparent;
+  border: 0;
+  padding: 4px 2px;
+  font-family: var(--body);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--garnet);
+  cursor: pointer;
+}
+.wr-why:hover {
+  color: var(--ink);
+}
+.wr-why:focus-visible {
+  outline: 2px solid var(--garnet);
+  outline-offset: 3px;
+}
+.wr-detail {
+  padding: 4px 0 20px 82px;
+  animation: detail-in 0.28s ease both;
+}
+.wr-reason {
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.5;
+  color: #2c2618;
+  font-variation-settings: "opsz" 24;
+  max-width: 620px;
+  margin-bottom: 14px;
+}
+.wr-factors {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  max-width: 520px;
+}
+.wr-factor-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin-bottom: 5px;
+}
+.wr-factor-head span:last-child {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.wr-factor-rail {
+  height: 5px;
+  border-radius: 3px;
+  background: #e9e0cd;
+  overflow: hidden;
+}
+.wr-factor-rail > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--garnet);
+}
+.wr-influence {
+  margin-top: 14px;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}

@@ -1,6 +1,7 @@
 import Franchise from "madden-franchise";
 import type { Row } from "./load-table.js";
 import type { RecordProvider } from "./source.js";
+import { decodeRef } from "./decode-ref.js";
 
 // CFB 27 dynasty saves are Frostbite FBCHUNKS franchise files. madden-franchise
 // bundles the game-year-27 college schema (data/schemas/27), so gameYearOverride
@@ -12,32 +13,50 @@ const CFB27_READONLY = {
   saveOnChange: false,
 } as const;
 
-// The tables the v1 engine reads, by their stable uniqueId (see engine.ts).
-const SEASON_UID = 3123991521;
-const TEAM_UID = 3359508968;
-const PLAYER_UID = 1612938518;
+// Tables the app reads, by stable uniqueId. Roster + program (engine/blueprint)
+// and recruiting (war room). All are read once up front so the provider can serve
+// records and resolve references synchronously (madden-franchise reads are async).
+const PRELOAD_UNIQUE_IDS = [
+  3123991521, // SeasonInfo
+  3359508968, // Team
+  1612938518, // Player
+  1873209313, // Recruit
+  3789266353, // ProspectTargetSchool  (TeamId, TeamInfluence)
+  2332540366, // ProspectTargetSchool[] (top-schools array)
+  220276943, // RecruitingBoard
+];
 
-/** Open a raw CFB 27 dynasty save read-only and expose the tables the engine
- *  needs as a synchronous RecordProvider. The needed tables are read once up
- *  front (madden-franchise reads are async and per-table) and cached. */
+/** Open a raw CFB 27 dynasty save read-only and expose the tables the app needs
+ *  as a synchronous RecordProvider with reference resolution. */
 export async function franchiseSaveProvider(savePath: string): Promise<RecordProvider> {
   const franchise = await Franchise.create(savePath, CFB27_READONLY);
-  const cache = new Map<number, Row[]>();
 
-  for (const uniqueId of [SEASON_UID, TEAM_UID, PLAYER_UID]) {
-    cache.set(uniqueId, await readTableRows(franchise, uniqueId));
+  const byUniqueId = new Map<number, Row[]>();
+  const rowByTableId = new Map<number, Map<number, Row>>();
+
+  for (const uniqueId of PRELOAD_UNIQUE_IDS) {
+    const table = franchise.getTableByUniqueId(uniqueId);
+    if (!table) continue; // tolerate a schema/table that isn't present
+    await table.readRecords();
+    const tableId: number = table.header.tableId;
+    const { rows, map } = extractRows(table);
+    byUniqueId.set(uniqueId, rows);
+    rowByTableId.set(tableId, map);
   }
 
-  return { records: (uniqueId) => cache.get(uniqueId) ?? [] };
+  return {
+    records: (uniqueId) => byUniqueId.get(uniqueId) ?? [],
+    refRecord: (ref) => {
+      const d = decodeRef(typeof ref === "string" ? ref : "");
+      return d ? rowByTableId.get(d.tableId)?.get(d.row) ?? null : null;
+    },
+  };
 }
 
-async function readTableRows(franchise: any, uniqueId: number): Promise<Row[]> {
-  const table = franchise.getTableByUniqueId(uniqueId);
-  if (!table) throw new Error(`No table with uniqueId ${uniqueId} in save`);
-  await table.readRecords();
-
+function extractRows(table: any): { rows: Row[]; map: Map<number, Row> } {
   const fields = firstRecordFieldNames(table);
   const rows: Row[] = [];
+  const map = new Map<number, Row>();
   for (const record of table.records ?? []) {
     if (record.isEmpty) continue;
     const row: Row = { _row: record.index, _isEmpty: false };
@@ -46,12 +65,13 @@ async function readTableRows(franchise: any, uniqueId: number): Promise<Row[]> {
         row[name] = record[name];
       } catch {
         // A field that fails to decode is left off the row rather than aborting
-        // the whole table; the normalizers read only a known handful of fields.
+        // the table; consumers read only a known handful of fields.
       }
     }
     rows.push(row);
+    map.set(record.index, row);
   }
-  return rows;
+  return { rows, map };
 }
 
 function firstRecordFieldNames(table: any): string[] {

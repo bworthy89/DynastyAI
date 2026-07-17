@@ -65,6 +65,31 @@ export interface BlueprintView {
   note: string;
 }
 
+/** One ranked prospect in the Recruiting War Room. */
+export interface RecruitView {
+  name: string;
+  position: string;
+  stars: number;
+  overall: number;
+  homeState: string;
+  pipeline: string;
+  nationalRank: number;
+  positionRank: number;
+  priority: number; // 0..100
+  winPct: number; // 0..100
+  needStatus: GroupStatus; // the binding constraint for this position group
+  recommendation: string; // Secure now / Go all-in / Swing / Reduce / Drop target
+  reason: string;
+  factors: { talent: number; need: number; commit: number; dev: number }; // 0..100
+  influence: { you: number; topRival: number };
+}
+
+/** The Recruiting War Room board: prospects ranked by program value. */
+export interface RecruitingView {
+  totalOnRadar: number; // prospects the user is a top-school for
+  recruits: RecruitView[]; // top N by priority
+}
+
 /** The full result of analyzing one save. */
 export interface AnalyzeResult {
   team: string;
@@ -74,4 +99,5 @@ export interface AnalyzeResult {
   usingLlm: boolean; // true if any group's prose came from the LLM
   groups: GroupView[]; // in the engine's group order
   blueprint: BlueprintView; // Dynasty Points allocation advice
+  recruiting: RecruitingView; // ranked recruiting board
 }

@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { analyzeFromProvider } from "../src/analytics/engine.js";
+import { analyzeRecruiting } from "../src/analytics/recruiting.js";
 import { jsonFolderProvider, type RecordProvider } from "../src/parser/source.js";
 import { franchiseSaveProvider } from "../src/parser/franchise-source.js";
 import { buildFacts } from "../src/ai/facts.js";
@@ -62,6 +63,15 @@ async function analyzeWith(provider: RecordProvider): Promise<AnalyzeResult> {
       };
     });
 
+    // Recruiting is best-effort: a failure or missing recruit tables yields an
+    // empty board rather than sinking the whole analysis.
+    let recruiting;
+    try {
+      recruiting = analyzeRecruiting(provider, analysis.groups);
+    } catch {
+      recruiting = { totalOnRadar: 0, recruits: [] };
+    }
+
     return {
       team: analysis.team,
       season: analysis.season,
@@ -70,6 +80,7 @@ async function analyzeWith(provider: RecordProvider): Promise<AnalyzeResult> {
       usingLlm: briefs.some((b) => b.source === "llm"),
       groups,
       blueprint: analysis.blueprint,
+      recruiting,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
