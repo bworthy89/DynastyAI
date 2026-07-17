@@ -69,7 +69,7 @@ async function analyzeWith(provider: RecordProvider): Promise<AnalyzeResult> {
     try {
       recruiting = analyzeRecruiting(provider, analysis.groups);
     } catch {
-      recruiting = { totalOnRadar: 0, recruits: [] };
+      recruiting = { onBoard: 0, hoursTotal: 0, hoursAssigned: 0, recruits: [] };
     }
 
     return {

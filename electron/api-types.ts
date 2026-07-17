@@ -82,12 +82,17 @@ export interface RecruitView {
   reason: string;
   factors: { talent: number; need: number; commit: number; dev: number }; // 0..100
   influence: { you: number; topRival: number };
+  hoursSpent: number; // hours assigned to this target (in-season)
+  scholarship: string; // ScholarshipStatus
+  favorite: boolean;
 }
 
-/** The Recruiting War Room board: prospects ranked by program value. */
+/** The Recruiting War Room: the user's board, ranked by program value. */
 export interface RecruitingView {
-  totalOnRadar: number; // prospects the user is a top-school for
-  recruits: RecruitView[]; // top N by priority
+  onBoard: number; // recruits on the user's board
+  hoursTotal: number; // weekly recruiting-hours budget
+  hoursAssigned: number; // hours assigned so far
+  recruits: RecruitView[]; // the board, ranked
 }
 
 /** The full result of analyzing one save. */

@@ -39,27 +39,26 @@ export function WarRoom({ data }: { data: AnalyzeResult }): React.JSX.Element {
         </div>
         <h1 className="title">The War Room</h1>
         <p className="dek">
-          {preseason
-            ? "Your board opens soon — the prospects worth your hours, ranked by program value rather than stars alone."
-            : "Your board, ranked by the program value each prospect would add."}
+          The recruits on your board, ranked by the program value each would add — not by stars.
+          {preseason ? " Assign your hours where they matter most before the season opens." : ""}
         </p>
       </header>
 
-      {board.totalOnRadar === 0 ? (
+      {board.onBoard === 0 ? (
         <div className="notice">
-          <div className="notice-h">No standing yet</div>
+          <div className="notice-h">Your board is empty</div>
           <p className="notice-body">
-            You aren't a top-school for any prospect in this class yet. The board fills in as recruiting opens and
-            you build influence.
+            You have no recruits on your board yet. Add targets in-game and they'll be ranked here by program value.
           </p>
         </div>
       ) : (
         <>
           <div className="sec">
-            Ranked Targets
+            Your Board
             <div className="l" />
             <span className="sec-note">
-              the {board.recruits.length} highest-value of {board.totalOnRadar} prospects that list you as a school
+              {board.onBoard} {board.onBoard === 1 ? "recruit" : "recruits"} · {board.hoursTotal.toLocaleString()} hrs/week
+              {board.hoursAssigned > 0 ? ` · ${board.hoursAssigned.toLocaleString()} assigned` : " · not yet assigned"}
             </span>
           </div>
 
@@ -142,6 +141,8 @@ function WarRoomRow({ r, index }: { r: RecruitView; index: number }): React.JSX.
           </div>
           <div className="wr-influence">
             Influence — you {r.influence.you} · leading rival {r.influence.topRival}
+            {r.scholarship && r.scholarship !== "None" ? ` · ${r.scholarship}` : ""}
+            {r.hoursSpent > 0 ? ` · ${r.hoursSpent} hrs/wk` : ""}
           </div>
         </div>
       ) : null}

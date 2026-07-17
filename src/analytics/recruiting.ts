@@ -1,18 +1,17 @@
 import type { RecordProvider } from "../parser/source.js";
 import type { Row } from "../parser/load-table.js";
-import { findUserTeam } from "../domain/normalize-team.js";
+import { findUserTeam, findUserTeamRow } from "../domain/normalize-team.js";
 import { POSITION_TO_GROUP, type GroupKey, type Status } from "./config.js";
 import {
   FACTOR_WEIGHTS,
   FACTOR_FLOOR,
-  BOARD_LIMIT,
   DEV_VALUE,
   NEED_BY_STATUS,
   REC_THRESHOLDS,
 } from "./recruiting-config.js";
 
 const TEAM_UID = 3359508968;
-const RECRUIT_UID = 1873209313;
+const USER_TARGET_UID = 3987156317; // UserRecruitTarget — the user's board targets
 const ARRAY_SLOTS = Array.from({ length: 10 }, (_, i) => `ProspectTargetSchool${i}`);
 const STATUS_RANK: Record<Status, number> = { Critical: 0, Thin: 1, Adequate: 2, Good: 3, Elite: 4 };
 
@@ -32,11 +31,16 @@ export interface RecruitView {
   reason: string;
   factors: { talent: number; need: number; commit: number; dev: number }; // 0..100 for display
   influence: { you: number; topRival: number };
+  hoursSpent: number; // recruiting hours assigned to this target (in-season)
+  scholarship: string; // ScholarshipStatus (None / Offered / Committed…)
+  favorite: boolean;
 }
 
 export interface RecruitingBoard {
-  totalOnRadar: number; // prospects where the user is a top-school
-  recruits: RecruitView[]; // top BOARD_LIMIT by priority
+  onBoard: number; // recruits on the user's board
+  hoursTotal: number; // weekly recruiting-hours budget
+  hoursAssigned: number; // hours assigned so far (0 in preseason)
+  recruits: RecruitView[]; // the board, ranked by priority
 }
 
 interface GroupSignal {
@@ -129,57 +133,60 @@ function buildReason(
   return `A ${stars || "?"}★ ${position} who ${needPhrase}; ${race}${devPhrase}.`;
 }
 
+const EMPTY: RecruitingBoard = { onBoard: 0, hoursTotal: 0, hoursAssigned: 0, recruits: [] };
+
 /**
- * Rank the prospects the user has standing with by program value. Reads the
- * Recruit table, resolves each recruit's Player attributes and top-school
- * influence, and scores talent × need × commit × development. Returns an empty
- * board (rather than throwing) if the recruiting tables aren't present.
+ * Rank the recruits on the user's board by program value. Reads the user's
+ * UserRecruitTarget rows (the board), resolves each to its Recruit + Player
+ * attributes and its top-school influence, and scores talent × need × commit ×
+ * development. Returns an empty board (rather than throwing) if the recruiting
+ * tables aren't present.
  */
 export function analyzeRecruiting(provider: RecordProvider, groups: GroupSignal[]): RecruitingBoard {
-  let recruits: Row[];
+  let targets: Row[];
   try {
-    recruits = provider.records(RECRUIT_UID);
+    targets = provider.records(USER_TARGET_UID);
   } catch {
-    return { totalOnRadar: 0, recruits: [] };
+    return EMPTY;
   }
-  if (recruits.length === 0) return { totalOnRadar: 0, recruits: [] };
 
-  const userTeamIndex = findUserTeam(provider.records(TEAM_UID)).teamIndex;
+  const teamRows = provider.records(TEAM_UID);
+  const userTeamIndex = findUserTeam(teamRows).teamIndex;
+  const boardRow = provider.refRecord(findUserTeamRow(teamRows)["RecruitingBoard"]);
+  const hoursTotal = num(boardRow?.["RecruitingHoursTotal"]);
+  const hoursAssigned = num(boardRow?.["RecruitingHoursAssigned"]);
+
+  if (targets.length === 0) return { ...EMPTY, hoursTotal, hoursAssigned };
+
   const need = needByGroup(groups);
-
   const board: RecruitView[] = [];
 
-  for (const rec of recruits) {
+  for (const target of targets) {
+    const rec = provider.refRecord(target["Recruit"]);
+    if (!rec) continue;
     const player = provider.refRecord(rec["Player"]);
     if (!player) continue;
 
     const position = str(player["Position"]);
     const group = POSITION_TO_GROUP[position];
-    if (!group) continue; // non-football / unmapped position
+    if (!group) continue;
 
-    const firstName = str(player["FirstName"]);
-    const lastName = str(player["LastName"]);
-    const overall = num(player["OverallRating"]);
-    if (overall === 0 && !firstName && !lastName) continue; // placeholder row
-
-    // Top-school influence: find the user's influence and the leading rival's.
-    const arr = provider.refRecord(rec["TopSchoolsList"]);
-    let you: number | null = null;
+    // The user's influence is authoritative on the board target; the leading
+    // rival comes from the recruit's top-school records.
+    const you = num(target["ProspectInfluenceTotal"]);
     let topRival = 0;
+    const arr = provider.refRecord(rec["TopSchoolsList"]);
     if (arr) {
       for (const slot of ARRAY_SLOTS) {
         const school = provider.refRecord(arr[slot]);
         if (!school) continue;
-        const teamId = num(school["TeamId"]);
-        const influence = num(school["TeamInfluence"]);
-        if (teamId === userTeamIndex) you = influence;
-        else topRival = Math.max(topRival, influence);
+        if (num(school["TeamId"]) !== userTeamIndex) topRival = Math.max(topRival, num(school["TeamInfluence"]));
       }
     }
-    if (you == null) continue; // user isn't a top-school for this recruit
 
     const stars = parseStars(player["ProspectStarRating"]);
     const dev = str(player["TraitDevelopment"]);
+    const overall = num(player["OverallRating"]);
     const g = need[group] ?? { need: 0.5, status: "Adequate" as Status };
 
     const talent = talentFactor(stars, overall);
@@ -196,7 +203,7 @@ export function analyzeRecruiting(provider: RecordProvider, groups: GroupSignal[
     const winPct = Math.round(commit * 100);
 
     board.push({
-      name: [firstName, lastName].filter(Boolean).join(" ") || "Unnamed Prospect",
+      name: [str(player["FirstName"]), str(player["LastName"])].filter(Boolean).join(" ") || "Unnamed Prospect",
       position,
       stars,
       overall,
@@ -216,9 +223,12 @@ export function analyzeRecruiting(provider: RecordProvider, groups: GroupSignal[
         dev: Math.round(devV * 100),
       },
       influence: { you, topRival },
+      hoursSpent: num(target["ProspectHoursSpentCurrent"]),
+      scholarship: str(target["ScholarshipStatus"]),
+      favorite: Boolean(target["IsFavorite"]),
     });
   }
 
   board.sort((a, b) => b.priority - a.priority || b.winPct - a.winPct);
-  return { totalOnRadar: board.length, recruits: board.slice(0, BOARD_LIMIT) };
+  return { onBoard: board.length, hoursTotal, hoursAssigned, recruits: board };
 }

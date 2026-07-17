@@ -23,7 +23,8 @@ const PRELOAD_UNIQUE_IDS = [
   1873209313, // Recruit
   3789266353, // ProspectTargetSchool  (TeamId, TeamInfluence)
   2332540366, // ProspectTargetSchool[] (top-schools array)
-  220276943, // RecruitingBoard
+  220276943, // RecruitingBoard         (per-team hours budget)
+  3987156317, // UserRecruitTarget       (the user's actual board targets)
 ];
 
 /** Open a raw CFB 27 dynasty save read-only and expose the tables the app needs

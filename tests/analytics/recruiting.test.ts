@@ -5,88 +5,88 @@ import type { Row } from "../../src/parser/load-table.js";
 import type { GroupKey, Status } from "../../src/analytics/config.js";
 
 const TEAM_UID = 3359508968;
-const RECRUIT_UID = 1873209313;
+const USER_TARGET_UID = 3987156317;
 const USER = 27;
 
-// A hand-built provider: a small recruit graph resolved through refRecord.
-function mockProvider(recruits: Row[], refs: Record<string, Row>): RecordProvider {
+// A hand-built provider: the user's board targets resolved through refRecord.
+// Each target links to a Recruit → Player and (via TopSchools) rival schools.
+function mockProvider(targets: Row[], refs: Record<string, Row>): RecordProvider {
+  const team: Row = { _row: 0, _isEmpty: false, UserCharacter: "1", TeamIndex: USER, DisplayName: "Test", RecruitingBoard: "board" };
+  const base: Record<string, Row> = { board: { _row: 0, _isEmpty: false, RecruitingHoursTotal: 700, RecruitingHoursAssigned: 0 }, ...refs };
   return {
-    records: (uid) => {
-      if (uid === TEAM_UID) return [{ _row: 0, _isEmpty: false, UserCharacter: "1", TeamIndex: USER, DisplayName: "Test" }];
-      if (uid === RECRUIT_UID) return recruits;
-      return [];
-    },
-    refRecord: (ref) => (typeof ref === "string" ? refs[ref] ?? null : null),
+    records: (uid) => (uid === TEAM_UID ? [team] : uid === USER_TARGET_UID ? targets : []),
+    refRecord: (ref) => (typeof ref === "string" ? base[ref] ?? null : null),
   };
 }
 
 const groups = (over: Partial<Record<GroupKey, Status>> = {}) => {
-  const base: Record<GroupKey, Status> = {
+  const b: Record<GroupKey, Status> = {
     QB: "Elite", RB: "Critical", WR: "Good", TE: "Good", OL: "Good",
     DL: "Good", LB: "Good", CB: "Critical", S: "Good", ST: "Good",
   };
-  return (Object.entries({ ...base, ...over }) as [GroupKey, Status][]).map(([group, status]) => ({
-    group,
-    status,
-    windows: { plusTwo: status },
-  }));
+  return (Object.entries({ ...b, ...over }) as [GroupKey, Status][]).map(([group, status]) => ({ group, status, windows: { plusTwo: status } }));
 };
 
 describe("analyzeRecruiting", () => {
-  it("resolves the recruit → player → top-school graph and computes win % from influence", () => {
-    const recruits: Row[] = [{ _row: 0, _isEmpty: false, Player: "p1", TopSchoolsList: "arr1", NationalRank: 40, PositionRank: 4 }];
+  it("reads the board, resolves target → recruit → player, and computes win % from influence", () => {
+    const targets: Row[] = [
+      { _row: 0, _isEmpty: false, Recruit: "r1", ProspectInfluenceTotal: 70, ProspectHoursSpentCurrent: 20, ScholarshipStatus: "Offered", IsFavorite: true },
+    ];
     const refs: Record<string, Row> = {
-      p1: { _row: 1, _isEmpty: false, Position: "CB", FirstName: "Marcus", LastName: "Hill", OverallRating: 80, ProspectStarRating: "FOUR_STAR", TraitDevelopment: "College_Star", PLYR_HOME_STATE: "GA", HomePipeline: "Georgia" },
-      arr1: { _row: 2, _isEmpty: false, ProspectTargetSchool0: "s1", ProspectTargetSchool1: "s2" },
-      s1: { _row: 3, _isEmpty: false, TeamId: USER, TeamInfluence: 70 },
-      s2: { _row: 4, _isEmpty: false, TeamId: 5, TeamInfluence: 50 },
+      r1: { _row: 1, _isEmpty: false, Player: "p1", TopSchoolsList: "arr1", NationalRank: 40, PositionRank: 4 },
+      p1: { _row: 2, _isEmpty: false, Position: "CB", FirstName: "Marcus", LastName: "Hill", OverallRating: 80, ProspectStarRating: "FOUR_STAR", TraitDevelopment: "College_Star" },
+      arr1: { _row: 3, _isEmpty: false, ProspectTargetSchool0: "rival" },
+      rival: { _row: 4, _isEmpty: false, TeamId: 5, TeamInfluence: 50 },
     };
-    const board = analyzeRecruiting(mockProvider(recruits, refs), groups());
-    expect(board.totalOnRadar).toBe(1);
+    const board = analyzeRecruiting(mockProvider(targets, refs), groups());
+    expect(board.onBoard).toBe(1);
+    expect(board.hoursTotal).toBe(700);
     const hill = board.recruits[0];
     expect(hill.name).toBe("Marcus Hill");
     expect(hill.stars).toBe(4);
-    expect(hill.winPct).toBe(58); // 70 / (70+50)
+    expect(hill.winPct).toBe(58); // 70 / (70 + 50)
     expect(hill.needStatus).toBe("Critical");
-    expect(hill.priority).toBeGreaterThan(60);
+    expect(hill.hoursSpent).toBe(20);
+    expect(hill.scholarship).toBe("Offered");
+    expect(hill.favorite).toBe(true);
     expect(hill.influence).toEqual({ you: 70, topRival: 50 });
   });
 
   it("ranks a needed 4★ above a 5★ at a stocked position (need-aware, not star-ranked)", () => {
-    const recruits: Row[] = [
-      { _row: 0, _isEmpty: false, Player: "cb", TopSchoolsList: "acb", NationalRank: 60, PositionRank: 6 },
-      { _row: 1, _isEmpty: false, Player: "qb", TopSchoolsList: "aqb", NationalRank: 3, PositionRank: 1 },
+    const targets: Row[] = [
+      { _row: 0, _isEmpty: false, Recruit: "cb", ProspectInfluenceTotal: 60 },
+      { _row: 1, _isEmpty: false, Recruit: "qb", ProspectInfluenceTotal: 60 },
     ];
     const refs: Record<string, Row> = {
-      cb: { _row: 10, _isEmpty: false, Position: "CB", FirstName: "Needed", LastName: "Corner", OverallRating: 78, ProspectStarRating: "FOUR_STAR", TraitDevelopment: "College_Impact" },
-      qb: { _row: 11, _isEmpty: false, Position: "QB", FirstName: "Star", LastName: "Passer", OverallRating: 88, ProspectStarRating: "FIVE_STAR", TraitDevelopment: "College_Star" },
-      acb: { _row: 12, _isEmpty: false, ProspectTargetSchool0: "cbs" },
-      aqb: { _row: 13, _isEmpty: false, ProspectTargetSchool0: "qbs" },
-      cbs: { _row: 14, _isEmpty: false, TeamId: USER, TeamInfluence: 60 },
-      qbs: { _row: 15, _isEmpty: false, TeamId: USER, TeamInfluence: 60 },
+      cb: { _row: 10, _isEmpty: false, Player: "cbp", TopSchoolsList: "acb", NationalRank: 60 },
+      qb: { _row: 11, _isEmpty: false, Player: "qbp", TopSchoolsList: "aqb", NationalRank: 3 },
+      cbp: { _row: 12, _isEmpty: false, Position: "CB", FirstName: "Needed", LastName: "Corner", OverallRating: 78, ProspectStarRating: "FOUR_STAR", TraitDevelopment: "College_Impact" },
+      qbp: { _row: 13, _isEmpty: false, Position: "QB", FirstName: "Star", LastName: "Passer", OverallRating: 88, ProspectStarRating: "FIVE_STAR", TraitDevelopment: "College_Star" },
+      acb: { _row: 14, _isEmpty: false, ProspectTargetSchool0: "rc" },
+      aqb: { _row: 15, _isEmpty: false, ProspectTargetSchool0: "rq" },
+      rc: { _row: 16, _isEmpty: false, TeamId: 5, TeamInfluence: 40 },
+      rq: { _row: 17, _isEmpty: false, TeamId: 5, TeamInfluence: 40 },
     };
-    // CB is Critical need, QB is Elite (stocked).
-    const board = analyzeRecruiting(mockProvider(recruits, refs), groups());
+    const board = analyzeRecruiting(mockProvider(targets, refs), groups()); // CB Critical, QB Elite
     expect(board.recruits[0].position).toBe("CB");
     expect(board.recruits[0].priority).toBeGreaterThan(board.recruits[1].priority);
   });
 
-  it("excludes prospects the user is not a top-school for", () => {
-    const recruits: Row[] = [{ _row: 0, _isEmpty: false, Player: "p1", TopSchoolsList: "arr1", NationalRank: 40 }];
-    const refs: Record<string, Row> = {
-      p1: { _row: 1, _isEmpty: false, Position: "WR", FirstName: "Not", LastName: "Mine", OverallRating: 80, ProspectStarRating: "FOUR_STAR" },
-      arr1: { _row: 2, _isEmpty: false, ProspectTargetSchool0: "s1" },
-      s1: { _row: 3, _isEmpty: false, TeamId: 99, TeamInfluence: 80 }, // a rival only
-    };
-    const board = analyzeRecruiting(mockProvider(recruits, refs), groups());
-    expect(board.totalOnRadar).toBe(0);
+  it("returns an empty board (with the hours budget) when no targets are set", () => {
+    const board = analyzeRecruiting(mockProvider([], {}), groups());
+    expect(board.onBoard).toBe(0);
+    expect(board.hoursTotal).toBe(700);
+    expect(board.recruits).toEqual([]);
   });
 
-  it("returns an empty board when the recruit tables are absent", () => {
-    const empty: RecordProvider = {
-      records: (uid) => (uid === TEAM_UID ? [{ _row: 0, _isEmpty: false, UserCharacter: "1", TeamIndex: USER }] : []),
+  it("returns a fully empty board when the recruiting tables are absent", () => {
+    const provider: RecordProvider = {
+      records: (uid) => {
+        if (uid === USER_TARGET_UID) throw new Error("no such table");
+        return [];
+      },
       refRecord: () => null,
     };
-    expect(analyzeRecruiting(empty, groups())).toEqual({ totalOnRadar: 0, recruits: [] });
+    expect(analyzeRecruiting(provider, groups())).toEqual({ onBoard: 0, hoursTotal: 0, hoursAssigned: 0, recruits: [] });
   });
 });
