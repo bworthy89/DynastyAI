@@ -1,0 +1,126 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`analyzeRoster (golden, FSU fixture) > matches the locked snapshot (scores, statuses, recommendations) 1`] = `
+[
+  {
+    "count": 5,
+    "group": "QB",
+    "recommendation": "QB is healthy — no action needed near-term.",
+    "score": 81,
+    "status": "Elite",
+    "windows": {
+      "next": "Good",
+      "now": "Elite",
+      "plusTwo": "Good",
+    },
+  },
+  {
+    "count": 4,
+    "group": "RB",
+    "recommendation": "Target three RB — 3 of 4 depart within two years (best projected returner 84).",
+    "score": 91,
+    "status": "Elite",
+    "windows": {
+      "next": "Good",
+      "now": "Elite",
+      "plusTwo": "Critical",
+    },
+  },
+  {
+    "count": 8,
+    "group": "WR",
+    "recommendation": "WR is healthy — no action needed near-term.",
+    "score": 88,
+    "status": "Elite",
+    "windows": {
+      "next": "Elite",
+      "now": "Elite",
+      "plusTwo": "Elite",
+    },
+  },
+  {
+    "count": 5,
+    "group": "TE",
+    "recommendation": "Target three TE — 4 of 5 depart within two years (best projected returner 73).",
+    "score": 74,
+    "status": "Good",
+    "windows": {
+      "next": "Thin",
+      "now": "Good",
+      "plusTwo": "Critical",
+    },
+  },
+  {
+    "count": 14,
+    "group": "OL",
+    "recommendation": "OL is healthy — no action needed near-term.",
+    "score": 82,
+    "status": "Elite",
+    "windows": {
+      "next": "Good",
+      "now": "Elite",
+      "plusTwo": "Good",
+    },
+  },
+  {
+    "count": 14,
+    "group": "DL",
+    "recommendation": "DL is healthy — no action needed near-term.",
+    "score": 87,
+    "status": "Elite",
+    "windows": {
+      "next": "Elite",
+      "now": "Elite",
+      "plusTwo": "Elite",
+    },
+  },
+  {
+    "count": 12,
+    "group": "LB",
+    "recommendation": "Target one LB — 6 of 12 depart within two years (best projected returner 69).",
+    "score": 81,
+    "status": "Elite",
+    "windows": {
+      "next": "Good",
+      "now": "Elite",
+      "plusTwo": "Adequate",
+    },
+  },
+  {
+    "count": 10,
+    "group": "CB",
+    "recommendation": "CB is healthy — no action needed near-term.",
+    "score": 85,
+    "status": "Elite",
+    "windows": {
+      "next": "Elite",
+      "now": "Elite",
+      "plusTwo": "Good",
+    },
+  },
+  {
+    "count": 8,
+    "group": "S",
+    "recommendation": "S is healthy — no action needed near-term.",
+    "score": 81,
+    "status": "Elite",
+    "windows": {
+      "next": "Good",
+      "now": "Elite",
+      "plusTwo": "Good",
+    },
+  },
+  {
+    "count": 5,
+    "group": "ST",
+    "recommendation": "Target two ST — 3 of 5 depart within two years (best projected returner 74).",
+    "score": 76,
+    "status": "Good",
+    "windows": {
+      "next": "Good",
+      "now": "Good",
+      "plusTwo": "Thin",
+    },
+  },
+]
+`;
