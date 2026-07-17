@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { AnalyzeResult } from "../../../electron/api-types";
+import type { AnalyzeResult, KeyStatus } from "../../../electron/api-types";
+import { Settings } from "./Settings";
 
 // The editorial cover. One primary action — open a save — plus a "reopen last"
 // affordance backed by localStorage. Analysis runs against a large save export
@@ -20,6 +21,12 @@ export function FolderSelect({
   const [error, setError] = useState<string | null>(null);
   const [detected, setDetected] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
+  const [keyStatus, setKeyStatus] = useState<KeyStatus | null>(null);
+
+  useEffect(() => {
+    void window.api.getKeyStatus().then(setKeyStatus);
+  }, []);
   const [lastFolder, setLastFolder] = useState<string | null>(() => {
     try {
       return localStorage.getItem(LAST_FOLDER_KEY);
@@ -94,6 +101,11 @@ export function FolderSelect({
           ) : null}
         </div>
 
+        <button type="button" className="ai-settings" onClick={() => setShowSettings(true)}>
+          Scouting notes: <strong>{keyStatus?.hasKey ? "written by Claude" : "generated locally"}</strong>
+          <span className="ai-settings-cog" aria-hidden="true"> · settings</span>
+        </button>
+
         {phase === "loading" ? (
           <div className="cover-status loading" role="status" aria-live="polite">
             <span className="pulse" aria-hidden="true" />
@@ -119,6 +131,15 @@ export function FolderSelect({
           </div>
         ) : null}
       </div>
+
+      {showSettings ? (
+        <Settings
+          onClose={(status) => {
+            setShowSettings(false);
+            if (status) setKeyStatus(status);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

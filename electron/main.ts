@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, dialog } from "electron";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import Anthropic from "@anthropic-ai/sdk";
 import { analyzeFromProvider } from "../src/analytics/engine.js";
 import { jsonFolderProvider, type RecordProvider } from "../src/parser/source.js";
 import { franchiseSaveProvider } from "../src/parser/franchise-source.js";
@@ -8,6 +9,7 @@ import { buildFacts } from "../src/ai/facts.js";
 import { BriefingService } from "../src/ai/service.js";
 import { ClaudeProseProvider } from "../src/ai/claude.js";
 import { GROUP_NAMES } from "../src/analytics/config.js";
+import { storeApiKey, clearApiKey, resolveApiKey, keyStatus } from "./api-key.js";
 import type { AnalyzeResult, GroupView } from "./api-types.js";
 
 // --- Engine bridge ----------------------------------------------------------
@@ -21,11 +23,13 @@ async function analyzeWith(provider: RecordProvider): Promise<AnalyzeResult> {
     const analysis = analyzeFromProvider(provider);
     const facts = buildFacts(analysis);
 
-    // With an API key present, render prose through Claude; otherwise the
-    // service is fully deterministic. Guardrails + per-group fallback live
-    // inside BriefingService, so a bad LLM response never poisons the output.
-    const service = process.env["ANTHROPIC_API_KEY"]
-      ? new BriefingService(new ClaudeProseProvider())
+    // With an API key available (saved in-app or via env), render prose through
+    // Claude; otherwise the service is fully deterministic. Guardrails + per-group
+    // fallback live inside BriefingService, so a bad key or LLM response never
+    // poisons the output — it just falls back to deterministic prose.
+    const apiKey = resolveApiKey();
+    const service = apiKey
+      ? new BriefingService(new ClaudeProseProvider(new Anthropic({ apiKey })))
       : new BriefingService();
 
     const briefs = await service.brief(facts);
@@ -109,6 +113,19 @@ ipcMain.handle("pickFolder", async (): Promise<string | null> => {
 
 // Analyzes a save-export JSON folder (the alternative to a raw save file).
 ipcMain.handle("analyze", (_event, folder: string) => analyzeWith(jsonFolderProvider(folder)));
+
+// --- Anthropic API key (for richer LLM scouting prose) ----------------------
+// The renderer can query status, save, or clear the key, but never receives the
+// key value itself — it is stored encrypted and used only in this process.
+ipcMain.handle("getKeyStatus", () => keyStatus());
+ipcMain.handle("setKey", (_event, key: string) => {
+  storeApiKey(key);
+  return keyStatus();
+});
+ipcMain.handle("clearKey", () => {
+  clearApiKey();
+  return keyStatus();
+});
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({

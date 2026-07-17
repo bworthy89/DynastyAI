@@ -39,6 +39,13 @@ export interface GroupView {
   subscores: { starterQuality: number; depth: number; backupQuality: number; future: number };
 }
 
+/** Whether an Anthropic API key is available for LLM prose, and where it came
+ *  from. The key value itself is never sent to the renderer. */
+export interface KeyStatus {
+  hasKey: boolean;
+  source: "saved" | "env" | "none";
+}
+
 /** The full result of analyzing one save-export folder. */
 export interface AnalyzeResult {
   team: string;

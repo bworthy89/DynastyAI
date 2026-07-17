@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { AnalyzeResult } from "./api-types.js";
+import type { AnalyzeResult, KeyStatus } from "./api-types.js";
 
 // The typed API surface exposed to the renderer as `window.api`.
 // Keep this small and explicit: every method maps to one vetted IPC channel.
@@ -18,6 +18,15 @@ const api = {
 
   /** Analyzes a save-export JSON folder and resolves to the flattened roster result. */
   analyze: (folder: string): Promise<AnalyzeResult> => ipcRenderer.invoke("analyze", folder),
+
+  /** Whether an Anthropic API key is set (and its source). Never returns the key. */
+  getKeyStatus: (): Promise<KeyStatus> => ipcRenderer.invoke("getKeyStatus"),
+
+  /** Saves an Anthropic API key (stored encrypted). Resolves to the new status. */
+  setKey: (key: string): Promise<KeyStatus> => ipcRenderer.invoke("setKey", key),
+
+  /** Removes the saved API key. Resolves to the new status. */
+  clearKey: (): Promise<KeyStatus> => ipcRenderer.invoke("clearKey"),
 };
 
 contextBridge.exposeInMainWorld("api", api);
