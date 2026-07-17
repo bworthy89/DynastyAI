@@ -1,0 +1,50 @@
+// Single source of truth for the IPC bridge's data contract.
+//
+// Both the preload bridge (electron/preload.ts) and the renderer's ambient
+// window typing (src/renderer/window.d.ts) import these types, so the shape the
+// main process returns and the shape the renderer consumes can never drift.
+//
+// This file is intentionally self-contained (no engine imports): it is the
+// wire contract, decoupled from the internal engine types it is derived from.
+
+/** Health band for a position group, always rendered alongside a text label. */
+export type GroupStatus = "Elite" | "Good" | "Adequate" | "Thin" | "Critical";
+
+/** One roster player, flattened to the fields the UI renders. */
+export interface PlayerView {
+  firstName: string;
+  lastName: string;
+  position: string;
+  overall: number;
+  schoolYear: string;
+  redshirt: string;
+  dev: string;
+}
+
+/** One position group as presented to the renderer: engine health numbers plus
+ *  the merged scouting briefing (prose + its source). */
+export interface GroupView {
+  group: string; // e.g. "RB"
+  name: string; // e.g. "Running Back"
+  count: number;
+  topOverall: number;
+  score: number;
+  status: GroupStatus;
+  windows: { now: string; next: string; plusTwo: string };
+  graduating: number;
+  bestReturner: number;
+  prose: string; // the briefing text
+  proseSource: "llm" | "deterministic";
+  players: PlayerView[];
+  subscores: { starterQuality: number; depth: number; backupQuality: number; future: number };
+}
+
+/** The full result of analyzing one save-export folder. */
+export interface AnalyzeResult {
+  team: string;
+  season: number;
+  stage: string;
+  rosterSize: number;
+  usingLlm: boolean; // true if any group's prose came from the LLM
+  groups: GroupView[]; // in the engine's group order
+}

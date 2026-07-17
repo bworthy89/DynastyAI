@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Program Almanac — Roster Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..900,0..100,0..1&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#f5efe2; --card:#fbf7ee; --rule:#e0d6c1; --rule-2:#d0c4a8;
+    --ink:#211c14; --muted:#6d6250; --faint:#9a8f79;
+    --garnet:#7d1330; --gold:#a9791f;
+    --s-elite:#2f6f52; --s-good:#5b7b3a; --s-adeq:#9a7a25; --s-thin:#b5652a; --s-crit:#a53131;
+    --serif:'Fraunces',Georgia,serif; --body:'Hanken Grotesk',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:var(--paper);color:var(--ink);font-family:var(--body);
+    font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.03'/%3E%3C/svg%3E")}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 40px}
+
+  header.mast{padding:44px 0 26px;border-bottom:3px double var(--rule-2);margin-bottom:8px}
+  .eyebrow{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;letter-spacing:.32em;text-transform:uppercase;color:var(--faint)}
+  .eyebrow .r{color:var(--garnet);font-weight:600}
+  h1.title{font-family:var(--serif);font-weight:600;font-size:62px;line-height:.98;letter-spacing:-.01em;margin:16px 0 6px;
+    font-variation-settings:'opsz' 144,'SOFT' 0,'WONK' 1}
+  .dek{font-family:var(--serif);font-style:italic;font-weight:400;font-size:19px;color:var(--muted);font-variation-settings:'opsz' 30}
+  .stats{display:flex;gap:40px;margin-top:22px}
+  .stat .n{font-family:var(--serif);font-weight:500;font-size:28px;font-variation-settings:'opsz' 40}
+  .stat .l{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint);margin-top:2px}
+
+  .sec{font-family:var(--body);font-weight:700;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--garnet);
+    margin:32px 0 4px;display:flex;align-items:center;gap:14px}
+  .sec .l{flex:1;height:1px;background:var(--rule-2)}
+
+  .entry{display:grid;grid-template-columns:210px 1fr 190px;gap:34px;padding:22px 0;border-bottom:1px solid var(--rule);align-items:baseline}
+  .entry:hover{background:linear-gradient(90deg,rgba(125,19,48,.03),transparent)}
+  .pos{display:flex;align-items:baseline;gap:14px}
+  .pos .rank{font-family:var(--serif);font-weight:300;font-size:15px;color:var(--faint);width:22px;font-variation-settings:'opsz' 20}
+  .pos h2{font-family:var(--serif);font-weight:500;font-size:23px;line-height:1;font-variation-settings:'opsz' 40}
+  .pos .meta{font-size:11px;color:var(--faint);margin-top:5px;letter-spacing:.02em}
+
+  .assess{max-width:640px}
+  .assess .lead{font-family:var(--serif);font-size:16.5px;line-height:1.5;color:#2c2618;font-variation-settings:'opsz' 24}
+  .assess .lead .drop{color:var(--garnet);font-weight:600}
+  .assess .tags{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+  .tag{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);border:1px solid var(--rule-2);border-radius:2px;padding:3px 8px}
+
+  .verdict{text-align:right}
+  .verdict .score{font-family:var(--serif);font-weight:500;font-size:46px;line-height:.9;font-variation-settings:'opsz' 60}
+  .verdict .band{display:inline-flex;align-items:center;gap:7px;margin-top:8px;font-weight:700;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase}
+  .glyph{width:9px;height:9px;border-radius:50%}
+  .rail{margin-top:12px;height:6px;border-radius:3px;background:#e9e0cd;overflow:hidden}
+  .rail>i{display:block;height:100%;border-radius:3px}
+  .arc{margin-top:9px;display:flex;justify-content:flex-end;gap:5px;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);align-items:center}
+  .arc b{width:20px;height:20px;border-radius:4px;display:grid;place-items:center;font-size:10px;color:#fff}
+
+  footer{padding:26px 0 46px;color:var(--faint);font-size:11px;line-height:1.6;border-top:1px solid var(--rule);margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="mast">
+    <div class="eyebrow"><span>The Florida State Dynasty Almanac</span><span class="r">2026 · Preseason Edition</span></div>
+    <h1 class="title">The Program Ledger</h1>
+    <p class="dek">A position-by-position reckoning of what Tallahassee has, and what it's about to lose.</p>
+    <div class="stats">
+      <div class="stat"><div class="n">85</div><div class="l">On Roster</div></div>
+      <div class="stat"><div class="n">6–1</div><div class="l">Last Season</div></div>
+      <div class="stat"><div class="n">4.5★</div><div class="l">Prestige</div></div>
+      <div class="stat"><div class="n">#14</div><div class="l">Preseason Rank</div></div>
+    </div>
+  </header>
+
+  <div class="sec">By Strength of Position Group<div class="l"></div></div>
+  <div id="entries"></div>
+
+  <footer>
+    Health is graded 0–100 from starter quality, depth, and eligibility. The two-year arc counts
+    <em>returning players only</em> — incoming recruits are not yet figured in. Transfer and NFL-departure
+    risk enter the ledger once the season is underway.
+  </footer>
+</div>
+
+<script>
+const S={
+  Elite:{c:'var(--s-elite)',g:'▲'}, Good:{c:'var(--s-good)',g:'●'}, Adequate:{c:'var(--s-adeq)',g:'●'},
+  Thin:{c:'var(--s-thin)',g:'▼'}, Critical:{c:'var(--s-crit)',g:'▼'}
+};
+const data=[
+  {g:'Running Back',sc:86,st:'Elite',cnt:4,top:89,w:['Elite','Good','Critical'],
+   lead:'A <span class="drop">proven two-deep</span> led by an 89-rated senior — the best position on the roster today. But three of the four are gone within two years, and no back behind them projects above 84.',tags:['Elite now','Cliff in 2028','Sign 3']},
+  {g:'Wide Receiver',sc:80,st:'Elite',cnt:8,top:92,w:['Elite','Good','Good'],
+   lead:'Headlined by a <span class="drop">92-rated senior</span>, the deepest skill group on the roster. Enough youth behind him to stay comfortable through the projection window.',tags:['Elite now','Stable']},
+  {g:'Defensive Line',sc:79,st:'Good',cnt:14,top:86,w:['Good','Good','Good'],
+   lead:'Fourteen bodies, an 86 at the top, and genuine youth — the rare group with no two-year worry. Depth is real, not padded.',tags:['Deep','Young','Hold']},
+  {g:'Cornerback',sc:76,st:'Good',cnt:10,top:82,w:['Good','Good','Good'],
+   lead:'Ten corners and an even age spread keep this a quiet strength. Nothing urgent, nothing thin.',tags:['Balanced','Hold']},
+  {g:'Offensive Line',sc:71,st:'Good',cnt:14,top:87,w:['Good','Adequate','Thin'],
+   lead:'An 87-rated tackle anchors a big room, but <span class="drop">five of fourteen depart</span> within two years and the best returner sits at 79. Solid today, thinning fast.',tags:['Aging','Sign 2']},
+  {g:'Quarterback',sc:70,st:'Good',cnt:5,top:77,w:['Good','Good','Good'],
+   lead:'No star, but five arms and steady eligibility make the position stable rather than spectacular.',tags:['Stable']},
+  {g:'Linebacker',sc:69,st:'Good',cnt:12,top:83,w:['Good','Thin','Critical'],
+   lead:'Fine on paper today, but <span class="drop">six of twelve leave</span> within two years and the best projected returner is a 69. The steepest hidden decline on the roster.',tags:['Hidden cliff','Sign 3']},
+  {g:'Safety',sc:69,st:'Good',cnt:8,top:81,w:['Good','Adequate','Adequate'],
+   lead:'An 81 leads a serviceable group that softens — but does not collapse — over the next two cycles.',tags:['Softens','Sign 1']},
+  {g:'Special Teams',sc:63,st:'Adequate',cnt:5,top:77,w:['Adequate','Thin','Critical'],
+   lead:'Adequate today and precarious tomorrow: three of five specialists depart, leaving the kicking game exposed by 2028.',tags:['Thin','Sign 3']},
+  {g:'Tight End',sc:54,st:'Adequate',cnt:5,top:80,w:['Adequate','Thin','Critical'],
+   lead:'An 80 at the top masks a <span class="drop">steep drop</span> to 66 and 65 behind him. Four of five are gone within two years — the roster’s clearest need.',tags:['Weakest group','Sign 3']},
+];
+const box=document.getElementById('entries');
+data.forEach((d,i)=>{
+  const s=S[d.st];
+  const arc=d.w.map((w,j)=>`<b style="background:${S[w].c}">${S[w].g}</b>${j<2?'<span>›</span>':''}`).join('');
+  const el=document.createElement('div');el.className='entry';
+  el.innerHTML=`
+    <div class="pos"><span class="rank">${String(i+1).padStart(2,'0')}</span>
+      <div><h2>${d.g}</h2><div class="meta">${d.cnt} scholarship · top ${d.top} OVR</div></div></div>
+    <div class="assess"><p class="lead">${d.lead}</p>
+      <div class="tags">${d.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</div></div>
+    <div class="verdict">
+      <div class="score" style="color:${s.c}">${d.sc}</div>
+      <div class="band" style="color:${s.c}"><span class="glyph" style="background:${s.c}"></span>${d.st}</div>
+      <div class="rail"><i style="width:${d.sc}%;background:${s.c}"></i></div>
+      <div class="arc"><span>now</span>${arc}<span>+2yr</span></div>
+    </div>`;
+  box.appendChild(el);
+  el.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],
+    {duration:500,delay:i*55,easing:'cubic-bezier(.2,.7,.2,1)',fill:'backwards'});
+});
+</script>
+</body>
+</html>

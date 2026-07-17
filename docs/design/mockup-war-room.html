@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>War Room — Roster Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders:opsz,wght@10..72,400..800&family=Hanken+Grotesk:wght@400;500;600;700;800&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ground:#0d1113; --panel:#141a1d; --panel-2:#1a2226; --rule:#26323a;
+    --ink:#eef3f4; --muted:#8b9aa1; --faint:#5d6b72;
+    --garnet:#b3123f; --garnet-deep:#7c0f2c; --gold:#d8b45c;
+    /* status ramp — distinct in lightness + hue, always paired with a label/glyph */
+    --s-elite:#3fbe93; --s-good:#77c46e; --s-adeq:#d7a53f; --s-thin:#e07d3a; --s-crit:#df4a4d;
+    --mono:'Spline Sans Mono',ui-monospace,monospace;
+    --disp:'Big Shoulders',system-ui,sans-serif;
+    --body:'Hanken Grotesk',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(179,18,63,.10), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(216,180,92,.05), transparent 55%),
+      var(--ground);
+    color:var(--ink); font-family:var(--body);
+    font-feature-settings:"tnum" 1,"ss01" 1;
+    -webkit-font-smoothing:antialiased;
+    background-attachment:fixed;
+  }
+  /* faint yard-line texture */
+  body::before{
+    content:""; position:fixed; inset:0; pointer-events:none; opacity:.5;
+    background:repeating-linear-gradient(90deg, transparent 0 79px, rgba(255,255,255,.018) 79px 80px);
+  }
+  .app{display:grid; grid-template-columns:64px 1fr; height:100vh}
+
+  /* custom window chrome / left rail */
+  .rail{
+    background:linear-gradient(180deg,#10171a,#0c1113); border-right:1px solid var(--rule);
+    display:flex; flex-direction:column; align-items:center; gap:4px; padding-top:14px;
+  }
+  .crest{width:38px;height:38px;border-radius:9px;background:
+     conic-gradient(from 220deg,var(--garnet),var(--garnet-deep));
+     display:grid;place-items:center;color:#fff;font-family:var(--disp);font-weight:800;font-size:20px;
+     box-shadow:0 0 0 1px rgba(255,255,255,.06),0 6px 18px rgba(179,18,63,.35); margin-bottom:16px}
+  .navbtn{width:40px;height:40px;border-radius:9px;display:grid;place-items:center;color:var(--faint);
+     font-family:var(--disp);font-weight:700;font-size:11px;letter-spacing:.04em;cursor:pointer}
+  .navbtn.active{background:var(--panel-2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--rule)}
+  .navbtn.active::before{content:"";position:absolute;left:0;width:3px;height:26px;border-radius:2px;background:var(--garnet);margin-left:-12px}
+  .navbtn:hover{color:var(--muted)}
+
+  main{overflow:auto; padding:0}
+  /* top command bar */
+  .topbar{
+    position:sticky;top:0;z-index:5;display:flex;align-items:flex-end;gap:28px;
+    padding:20px 32px 16px; border-bottom:1px solid var(--rule);
+    background:linear-gradient(180deg,rgba(13,17,19,.92),rgba(13,17,19,.72));backdrop-filter:blur(8px);
+  }
+  .team h1{font-family:var(--disp);font-weight:800;font-size:34px;line-height:.86;letter-spacing:.01em;text-transform:uppercase}
+  .team .sub{color:var(--gold);font-weight:700;font-size:11px;letter-spacing:.22em;text-transform:uppercase;margin-top:8px}
+  .kpis{display:flex;gap:26px;margin-left:auto}
+  .kpi{text-align:right}
+  .kpi .n{font-family:var(--mono);font-weight:600;font-size:20px;color:var(--ink)}
+  .kpi .l{font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint);margin-top:3px}
+
+  .section-label{padding:22px 32px 10px;display:flex;align-items:center;gap:12px}
+  .section-label span{font-family:var(--disp);font-weight:700;font-size:13px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+  .section-label .line{flex:1;height:1px;background:var(--rule)}
+  .section-label em{font-style:normal;font-size:10px;color:var(--faint);letter-spacing:.1em}
+
+  /* the board */
+  .board{padding:0 20px 40px}
+  .row{
+    display:grid;grid-template-columns:74px 60px 1fr 128px 150px 1fr;align-items:center;gap:18px;
+    padding:15px 16px;margin:0 12px;border-bottom:1px solid rgba(38,50,58,.6);
+    transition:background .15s;cursor:pointer;position:relative;
+  }
+  .row:hover{background:var(--panel)}
+  .row.head{border-bottom:1px solid var(--rule);padding:8px 16px}
+  .row.head div{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
+
+  .grp{font-family:var(--disp);font-weight:800;font-size:30px;letter-spacing:.02em;line-height:1}
+  .grp small{display:block;font-family:var(--body);font-weight:600;font-size:10px;letter-spacing:.08em;color:var(--faint);margin-top:2px}
+  .score{font-family:var(--mono);font-weight:600;font-size:26px;text-align:right}
+
+  /* meter — magnitude, thin marks, rounded ends, 2px gaps */
+  .meter{display:flex;flex-direction:column;gap:7px}
+  .meter .track{height:9px;border-radius:5px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--rule);overflow:hidden;position:relative}
+  .meter .fill{height:100%;border-radius:5px}
+  .meter .cap{display:flex;align-items:center;gap:7px}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
+  .dot{width:8px;height:8px;border-radius:2px;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+
+  /* projection trio */
+  .proj{display:flex;align-items:center;gap:6px}
+  .proj .seg{display:flex;flex-direction:column;align-items:center;gap:5px}
+  .proj .glyph{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;font-size:12px;font-weight:800;box-shadow:inset 0 0 0 1px var(--rule)}
+  .proj .yr{font-size:8px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+  .proj .arw{color:var(--faint);font-size:12px;margin-bottom:14px}
+
+  .rec{color:var(--muted);font-size:12.5px;line-height:1.35}
+  .rec b{color:var(--ink);font-weight:700}
+  .rec .flag{color:var(--gold)}
+
+  .legend{display:flex;gap:18px;flex-wrap:wrap;padding:14px 32px 30px;border-top:1px solid var(--rule);margin-top:6px}
+  .legend .li{display:flex;align-items:center;gap:7px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .footnote{color:var(--faint);font-size:10.5px;padding:0 32px 34px;letter-spacing:.04em}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail">
+    <div class="crest">FS</div>
+    <div class="navbtn active" style="position:relative">RST</div>
+    <div class="navbtn">DSH</div>
+    <div class="navbtn">RCR</div>
+    <div class="navbtn">DEP</div>
+    <div class="navbtn">ASK</div>
+  </nav>
+
+  <main>
+    <header class="topbar">
+      <div class="team">
+        <h1>Florida State</h1>
+        <div class="sub">Seminoles · 2026 Season · Preseason · Week 0</div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="n">85</div><div class="l">Roster</div></div>
+        <div class="kpi"><div class="n">73</div><div class="l">Prog. Health</div></div>
+        <div class="kpi"><div class="n" style="color:var(--gold)">4.5★</div><div class="l">Prestige</div></div>
+      </div>
+    </header>
+
+    <div class="section-label">
+      <span>Roster Intelligence</span>
+      <div class="line"></div>
+      <em>Health by position group · projection = returning players only, before recruiting</em>
+    </div>
+
+    <div class="board">
+      <div class="row head">
+        <div>Group</div><div style="text-align:right">Score</div><div>Health</div><div>Status</div><div>Now → +2yr</div><div>Priority</div>
+      </div>
+      <!-- rows injected -->
+      <div id="rows"></div>
+    </div>
+
+    <div class="legend" id="legend"></div>
+    <div class="footnote">▲ improving · ▼ declining across the next two recruiting cycles. Transfer & NFL-departure risk populate mid-season and are excluded here.</div>
+  </main>
+</div>
+
+<script>
+const S = {
+  Elite:   {c:'var(--s-elite)', g:'▲'},
+  Good:    {c:'var(--s-good)',  g:'●'},
+  Adequate:{c:'var(--s-adeq)',  g:'●'},
+  Thin:    {c:'var(--s-thin)',  g:'▼'},
+  Critical:{c:'var(--s-crit)',  g:'▼'},
+};
+const data = [
+  {g:'RB', name:'Running Back',   sc:86, st:'Elite',    cnt:4,  top:89, w:['Elite','Good','Critical'],  rec:['Target <b>three RB</b> — 3 of 4 depart within two years','flag']},
+  {g:'WR', name:'Wide Receiver',  sc:80, st:'Elite',    cnt:8,  top:92, w:['Elite','Good','Good'],       rec:['<b>Healthy</b> near-term','']},
+  {g:'DL', name:'Defensive Line', sc:79, st:'Good',     cnt:14, top:86, w:['Good','Good','Good'],        rec:['<b>Healthy</b> — deep and young','']},
+  {g:'CB', name:'Cornerback',     sc:76, st:'Good',     cnt:10, top:82, w:['Good','Good','Good'],        rec:['<b>Healthy</b> near-term','']},
+  {g:'OL', name:'Offensive Line', sc:71, st:'Good',     cnt:14, top:87, w:['Good','Adequate','Thin'],    rec:['Target <b>two OL</b> — 5 of 14 depart within two years','']},
+  {g:'QB', name:'Quarterback',    sc:70, st:'Good',     cnt:5,  top:77, w:['Good','Good','Good'],        rec:['<b>Stable</b> at the position','']},
+  {g:'LB', name:'Linebacker',     sc:69, st:'Good',     cnt:12, top:83, w:['Good','Thin','Critical'],    rec:['Target <b>three LB</b> — 6 of 12 depart within two years','flag']},
+  {g:'S',  name:'Safety',         sc:69, st:'Good',     cnt:8,  top:81, w:['Good','Adequate','Adequate'],rec:['Target <b>one S</b> — 3 of 8 depart within two years','']},
+  {g:'ST', name:'Special Teams',  sc:63, st:'Adequate', cnt:5,  top:77, w:['Adequate','Thin','Critical'],rec:['Target <b>three ST</b> — 3 of 5 depart within two years','flag']},
+  {g:'TE', name:'Tight End',      sc:54, st:'Adequate', cnt:5,  top:80, w:['Adequate','Thin','Critical'],rec:['Target <b>three TE</b> — 4 of 5 depart within two years','flag']},
+];
+const rows = document.getElementById('rows');
+data.forEach((d,i)=>{
+  const s = S[d.st];
+  const proj = d.w.map((w,j)=>`
+    <div class="seg">
+      <div class="glyph" style="background:${S[w].c}22;color:${S[w].c}">${S[w].g}</div>
+      <div class="yr">${['NOW','+1','+2'][j]}</div>
+    </div>${j<2?'<div class="arw">›</div>':''}`).join('');
+  const el = document.createElement('div');
+  el.className='row'; el.style.animationDelay=(i*45)+'ms';
+  el.innerHTML=`
+    <div class="grp">${d.g}<small>${d.cnt} · top ${d.top}</small></div>
+    <div class="score" style="color:${s.c}">${d.sc}</div>
+    <div class="meter">
+      <div class="track"><div class="fill" style="width:${d.sc}%;background:linear-gradient(90deg,${s.c}bb,${s.c})"></div></div>
+    </div>
+    <div><span class="chip" style="color:${s.c}"><span class="dot" style="background:${s.c}"></span>${d.st}</span></div>
+    <div class="proj">${proj}</div>
+    <div class="rec ${d.rec[1]==='flag'?'':''}">${d.rec[1]==='flag'?'<span class="flag">▶ </span>':''}${d.rec[0]}</div>`;
+  rows.appendChild(el);
+});
+const legend = document.getElementById('legend');
+Object.entries(S).forEach(([k,v])=>{
+  legend.innerHTML += `<div class="li"><span class="dot" style="background:${v.c}"></span>${k}</div>`;
+});
+// staggered load reveal
+document.querySelectorAll('.row:not(.head)').forEach((r,i)=>{
+  r.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],
+    {duration:420,delay:i*45,easing:'cubic-bezier(.2,.7,.2,1)',fill:'backwards'});
+});
+</script>
+</body>
+</html>
