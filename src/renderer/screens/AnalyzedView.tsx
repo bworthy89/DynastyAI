@@ -1,10 +1,11 @@
 import { useState } from "react";
 import type { AnalyzeResult } from "../../../electron/api-types";
+import { Briefing } from "./Briefing";
 import { RosterLedger } from "./RosterLedger";
 import { Blueprint } from "./Blueprint";
 import { WarRoom } from "./WarRoom";
 
-type Tab = "ledger" | "blueprint" | "warroom";
+type Tab = "briefing" | "ledger" | "blueprint" | "warroom";
 
 // Shell for an analyzed save: a slim top nav (team identity, tabs, reopen) over
 // the active page. Keeps the two content screens focused on their own content.
@@ -15,13 +16,22 @@ export function AnalyzedView({
   data: AnalyzeResult;
   onReopen: () => void;
 }): React.JSX.Element {
-  const [tab, setTab] = useState<Tab>("ledger");
+  const [tab, setTab] = useState<Tab>("briefing");
 
   return (
     <div className="analyzed">
       <nav className="topnav">
         <span className="topnav-team">{data.team}</span>
         <div className="topnav-tabs" role="tablist" aria-label="Views">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "briefing"}
+            className={tab === "briefing" ? "active" : ""}
+            onClick={() => setTab("briefing")}
+          >
+            The Briefing
+          </button>
           <button
             type="button"
             role="tab"
@@ -55,7 +65,15 @@ export function AnalyzedView({
         </button>
       </nav>
 
-      {tab === "ledger" ? <RosterLedger data={data} /> : tab === "blueprint" ? <Blueprint data={data} /> : <WarRoom data={data} />}
+      {tab === "briefing" ? (
+        <Briefing data={data} />
+      ) : tab === "ledger" ? (
+        <RosterLedger data={data} />
+      ) : tab === "blueprint" ? (
+        <Blueprint data={data} />
+      ) : (
+        <WarRoom data={data} />
+      )}
     </div>
   );
 }

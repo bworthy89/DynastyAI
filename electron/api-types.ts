@@ -81,7 +81,7 @@ export interface RecruitView {
   recommendation: string; // Secure now / Go all-in / Swing / Reduce / Drop target
   reason: string;
   factors: { talent: number; need: number; commit: number; dev: number }; // 0..100
-  influence: { you: number; topRival: number };
+  influence: { you: number; topRival: number; topRivalName: string };
   hoursSpent: number; // hours assigned to this target (in-season)
   scholarship: string; // ScholarshipStatus
   favorite: boolean;
@@ -96,13 +96,34 @@ export interface RecruitingView {
   usingLlm: boolean; // true if Claude made the recommendation calls
 }
 
+/** One item in the Weekly Coach Briefing. */
+export interface BriefingItemView {
+  category: "urgent" | "opportunity" | "roster" | "recruiting" | "program";
+  title: string;
+  body: string;
+}
+
+/** The Weekly Coach Briefing: the week's most important items, curated from the
+ *  roster/recruiting/blueprint engines and (with a key) voiced by Claude. */
+export interface BriefingView {
+  header: string;
+  week: number;
+  stage: string;
+  hasPrior: boolean; // false on the first-ever open of this dynasty (no diff yet)
+  priorLabel: string; // e.g. "Year 1 · Wk 6" — the week we compared against ("" if none)
+  items: BriefingItemView[];
+  usingLlm: boolean; // true if Claude curated + wrote the briefing
+}
+
 /** The full result of analyzing one save. */
 export interface AnalyzeResult {
   team: string;
   season: number;
   stage: string;
+  week: number;
   rosterSize: number;
   usingLlm: boolean; // true if any group's prose came from the LLM
+  briefing: BriefingView; // the week's coach briefing (the landing view)
   groups: GroupView[]; // in the engine's group order
   blueprint: BlueprintView; // Dynasty Points allocation advice
   recruiting: RecruitingView; // ranked recruiting board

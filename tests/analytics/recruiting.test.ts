@@ -49,7 +49,7 @@ describe("analyzeRecruiting", () => {
     expect(hill.hoursSpent).toBe(20);
     expect(hill.scholarship).toBe("Offered");
     expect(hill.favorite).toBe(true);
-    expect(hill.influence).toEqual({ you: 70, topRival: 50 });
+    expect(hill.influence).toEqual({ you: 70, topRival: 50, topRivalName: "" }); // rival team id 5 not in the mock team map
   });
 
   it("ranks a needed 4★ above a 5★ at a stocked position (need-aware, not star-ranked)", () => {

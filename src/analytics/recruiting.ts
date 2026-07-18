@@ -30,7 +30,7 @@ export interface RecruitView {
   recommendation: string;
   reason: string;
   factors: { talent: number; need: number; commit: number; dev: number }; // 0..100 for display
-  influence: { you: number; topRival: number };
+  influence: { you: number; topRival: number; topRivalName: string };
   hoursSpent: number; // recruiting hours assigned to this target (in-season)
   scholarship: string; // ScholarshipStatus (None / Offered / Committed…)
   favorite: boolean;
@@ -152,6 +152,8 @@ export function analyzeRecruiting(provider: RecordProvider, groups: GroupSignal[
 
   const teamRows = provider.records(TEAM_UID);
   const userTeamIndex = findUserTeam(teamRows).teamIndex;
+  const nameByIndex = new Map<number, string>();
+  for (const r of teamRows) nameByIndex.set(num(r["TeamIndex"]), str(r["DisplayName"] ?? r["LongName"]));
   const boardRow = provider.refRecord(findUserTeamRow(teamRows)["RecruitingBoard"]);
   const hoursTotal = num(boardRow?.["RecruitingHoursTotal"]);
   const hoursAssigned = num(boardRow?.["RecruitingHoursAssigned"]);
@@ -175,12 +177,19 @@ export function analyzeRecruiting(provider: RecordProvider, groups: GroupSignal[
     // rival comes from the recruit's top-school records.
     const you = num(target["ProspectInfluenceTotal"]);
     let topRival = 0;
+    let topRivalName = "";
     const arr = provider.refRecord(rec["TopSchoolsList"]);
     if (arr) {
       for (const slot of ARRAY_SLOTS) {
         const school = provider.refRecord(arr[slot]);
         if (!school) continue;
-        if (num(school["TeamId"]) !== userTeamIndex) topRival = Math.max(topRival, num(school["TeamInfluence"]));
+        const tid = num(school["TeamId"]);
+        if (tid === userTeamIndex) continue;
+        const inf = num(school["TeamInfluence"]);
+        if (inf > topRival) {
+          topRival = inf;
+          topRivalName = nameByIndex.get(tid) ?? "";
+        }
       }
     }
 
@@ -222,7 +231,7 @@ export function analyzeRecruiting(provider: RecordProvider, groups: GroupSignal[
         commit: winPct,
         dev: Math.round(devV * 100),
       },
-      influence: { you, topRival },
+      influence: { you, topRival, topRivalName },
       hoursSpent: num(target["ProspectHoursSpentCurrent"]),
       scholarship: str(target["ScholarshipStatus"]),
       favorite: Boolean(target["IsFavorite"]),

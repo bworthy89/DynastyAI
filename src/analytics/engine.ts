@@ -50,6 +50,8 @@ export function analyzeFromProvider(provider: RecordProvider) {
     team: team.name,
     season: Number(season.CurrentSeasonYear),
     stage: String(season.CurrentStage),
+    week: Number(season.CurrentWeek) || 0,
+    dynastyYear: Number(season.CurrentYear) || 0, // 0-based year index within this dynasty
     rosterSize: roster.length,
     groups,
     blueprint,

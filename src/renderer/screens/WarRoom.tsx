@@ -141,7 +141,7 @@ function WarRoomRow({ r, index }: { r: RecruitView; index: number }): React.JSX.
             ))}
           </div>
           <div className="wr-influence">
-            Influence — you {r.influence.you} · leading rival {r.influence.topRival}
+            Influence — you {r.influence.you} · {r.influence.topRivalName || "leading rival"} {r.influence.topRival}
             {r.scholarship && r.scholarship !== "None" ? ` · ${r.scholarship}` : ""}
             {r.hoursSpent > 0 ? ` · ${r.hoursSpent} hrs/wk` : ""}
           </div>

@@ -18,7 +18,7 @@ const mkRecruit = (over: Partial<RecruitView> = {}): RecruitView => ({
   recommendation: "Go all-in", // engine's deterministic call (the fallback)
   reason: "Deterministic reason.",
   factors: { talent: 80, need: 100, commit: 58, dev: 100 },
-  influence: { you: 70, topRival: 50 },
+  influence: { you: 70, topRival: 50, topRivalName: "Georgia" },
   hoursSpent: 0,
   scholarship: "None",
   favorite: false,
