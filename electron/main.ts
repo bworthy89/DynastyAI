@@ -9,6 +9,7 @@ import { franchiseSaveProvider } from "../src/parser/franchise-source.js";
 import { buildFacts } from "../src/ai/facts.js";
 import { BriefingService } from "../src/ai/service.js";
 import { ClaudeProseProvider } from "../src/ai/claude.js";
+import { applyRecruitingAdvice } from "../src/ai/recruiting-advisor.js";
 import { GROUP_NAMES } from "../src/analytics/config.js";
 import { storeApiKey, clearApiKey, resolveApiKey, keyStatus } from "./api-key.js";
 import type { AnalyzeResult, GroupView } from "./api-types.js";
@@ -24,14 +25,12 @@ async function analyzeWith(provider: RecordProvider): Promise<AnalyzeResult> {
     const analysis = analyzeFromProvider(provider);
     const facts = buildFacts(analysis);
 
-    // With an API key available (saved in-app or via env), render prose through
-    // Claude; otherwise the service is fully deterministic. Guardrails + per-group
-    // fallback live inside BriefingService, so a bad key or LLM response never
-    // poisons the output — it just falls back to deterministic prose.
+    // One Claude client (if a key is available, saved in-app or via env), reused
+    // for both the ledger prose and the recruiting advice. Guardrails + fallback
+    // live in each layer, so a bad key or LLM response never poisons the output.
     const apiKey = resolveApiKey();
-    const service = apiKey
-      ? new BriefingService(new ClaudeProseProvider(new Anthropic({ apiKey })))
-      : new BriefingService();
+    const client = apiKey ? new Anthropic({ apiKey }) : undefined;
+    const service = client ? new BriefingService(new ClaudeProseProvider(client)) : new BriefingService();
 
     const briefs = await service.brief(facts);
     const briefByGroup = new Map(briefs.map((b) => [b.group, b]));
@@ -64,12 +63,21 @@ async function analyzeWith(provider: RecordProvider): Promise<AnalyzeResult> {
     });
 
     // Recruiting is best-effort: a failure or missing recruit tables yields an
-    // empty board rather than sinking the whole analysis.
+    // empty board. With a key, Claude makes the recommendation call + writes the
+    // why per recruit (guardrailed, falling back to the engine's deterministic call).
     let recruiting;
     try {
-      recruiting = analyzeRecruiting(provider, analysis.groups);
+      const board = analyzeRecruiting(provider, analysis.groups);
+      const advised = await applyRecruitingAdvice(board.recruits, analysis.groups, client);
+      recruiting = {
+        onBoard: board.onBoard,
+        hoursTotal: board.hoursTotal,
+        hoursAssigned: board.hoursAssigned,
+        recruits: advised.recruits,
+        usingLlm: advised.usingLlm,
+      };
     } catch {
-      recruiting = { onBoard: 0, hoursTotal: 0, hoursAssigned: 0, recruits: [] };
+      recruiting = { onBoard: 0, hoursTotal: 0, hoursAssigned: 0, recruits: [], usingLlm: false };
     }
 
     return {

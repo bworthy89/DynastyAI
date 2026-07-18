@@ -80,8 +80,9 @@ export function WarRoom({ data }: { data: AnalyzeResult }): React.JSX.Element {
       )}
 
       <footer>
-        Priority blends talent, roster need, your commit probability, and development potential. Win % is your
-        influence against the leading rival school. Scheme fit and per-recruit hour advice join once you're in-season.
+        Priority blends talent, roster need, your commit probability, and development potential — all computed from
+        your save. {board.usingLlm ? "Recommendations and rationale are written by Claude from those numbers." : "Recommendations are generated locally."} Win % is your influence against the leading rival school. Scheme fit and
+        per-recruit hour advice join once you're in-season.
       </footer>
     </div>
   );

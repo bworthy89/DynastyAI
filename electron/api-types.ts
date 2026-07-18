@@ -93,6 +93,7 @@ export interface RecruitingView {
   hoursTotal: number; // weekly recruiting-hours budget
   hoursAssigned: number; // hours assigned so far
   recruits: RecruitView[]; // the board, ranked
+  usingLlm: boolean; // true if Claude made the recommendation calls
 }
 
 /** The full result of analyzing one save. */
