@@ -115,6 +115,57 @@ export interface BriefingView {
   usingLlm: boolean; // true if Claude curated + wrote the briefing
 }
 
+// ── AI GM season plan ───────────────────────────────────────────────────────
+
+export interface GmCoachView {
+  role: "OC" | "DC" | "ST";
+  name: string;
+  specialty: string;
+  archetype: string;
+  prestige: number;
+  yearsLeft: number;
+}
+export interface GmEffectView {
+  key: string;
+  label: string;
+  kind: "staff" | "equipment";
+  why: string;
+}
+export interface GmClassSlotView {
+  group: string;
+  status: GroupStatus;
+  count: number;
+}
+export interface GmHourView {
+  name: string;
+  position: string;
+  priority: number;
+  winPct: number;
+  hours: number;
+}
+
+/** The AI GM's full season operating plan. Every number is engine-computed from
+ *  the save; the prose fields are Claude's reasoning (or deterministic). */
+export interface GmPlanView {
+  stageKey: string;
+  stageLabel: string;
+  usingLlm: boolean; // true if Claude wrote the reasoning
+  verdict: { budget: number; remaining: number; grade: string; tierName: string; ceiling: string; prestige: number; thesis: string };
+  points: { remaining: number; lines: { key: string; label: string; pct: number; points: number; reason: string }[]; prose: string };
+  facilities: {
+    level: number; tierName: string; ceiling: string; slots: number; maintenanceReserve: number;
+    pendingUpgrade: string; canUpgrade: boolean; nextTier: string; nextCeiling: string;
+    effectPriorities: GmEffectView[]; prose: string;
+  };
+  staff: {
+    coordinators: GmCoachView[]; supportSlots: number; supportFilled: number;
+    supportPriorities: GmEffectView[]; coachName: string; coachArchetype: string; prose: string;
+  };
+  recruitingClass: { transfers: GmClassSlotView[]; hsRecruits: GmClassSlotView[]; totalTransfers: number; totalHs: number; prose: string };
+  hours: { total: number; assigned: number; allocations: GmHourView[]; prose: string };
+  nil: { rosterSpent: number; recruitSpent: number; recruitStrategy: string; rosterStrategy: string; prose: string };
+}
+
 /** The full result of analyzing one save. */
 export interface AnalyzeResult {
   team: string;
@@ -127,4 +178,5 @@ export interface AnalyzeResult {
   groups: GroupView[]; // in the engine's group order
   blueprint: BlueprintView; // Dynasty Points allocation advice
   recruiting: RecruitingView; // ranked recruiting board
+  gmPlan: GmPlanView; // the AI GM's integrated season plan
 }

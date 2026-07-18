@@ -13,6 +13,8 @@ import { applyRecruitingAdvice } from "../src/ai/recruiting-advisor.js";
 import { extractSnapshot, findPrior, upsertSnapshot } from "../src/analytics/snapshot.js";
 import { buildSignals } from "../src/analytics/briefing-signals.js";
 import { composeBriefing } from "../src/ai/coach-briefing.js";
+import { buildGmPlan } from "../src/analytics/gm-plan.js";
+import { applyGmAdvice } from "../src/ai/gm-advisor.js";
 import { loadHistory, saveHistory } from "./snapshot-store.js";
 import { GROUP_NAMES } from "../src/analytics/config.js";
 import { storeApiKey, clearApiKey, resolveApiKey, keyStatus } from "./api-key.js";
@@ -91,6 +93,12 @@ async function analyzeWith(provider: RecordProvider): Promise<AnalyzeResult> {
     // them. Best-effort — a failure yields a minimal deterministic briefing.
     const briefing = await buildBriefing(provider, analysis, board, client);
 
+    // AI GM: the integrated season plan (Dynasty Points, facilities, staff, class
+    // shape, hours, NIL). Engine computes every number; Claude voices the reasoning.
+    const plan = buildGmPlan(provider, analysis, board);
+    const advisedGm = await applyGmAdvice(plan, analysis, client); // never throws — falls back internally
+    const gmPlan = { ...advisedGm.plan, usingLlm: advisedGm.usingLlm };
+
     return {
       team: analysis.team,
       season: analysis.season,
@@ -102,6 +110,7 @@ async function analyzeWith(provider: RecordProvider): Promise<AnalyzeResult> {
       groups,
       blueprint: analysis.blueprint,
       recruiting,
+      gmPlan,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

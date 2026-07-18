@@ -926,6 +926,280 @@ footer em {
   border-color: var(--muted);
 }
 
+/* ── The GM (season plan) ─────────────────────────────────────────────────── */
+.gm-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 4px 0 10px;
+}
+.gm-vstat {
+  flex: 1 1 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px;
+  background: var(--card);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.gm-vnum {
+  font-family: var(--serif);
+  font-weight: 550;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--garnet);
+  font-variant-numeric: tabular-nums;
+  font-variation-settings: "opsz" 40;
+}
+.gm-vlbl {
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+  color: var(--faint);
+  text-transform: uppercase;
+}
+.gm-sec {
+  margin-top: 26px;
+}
+.gm-note {
+  margin: -2px 0 10px;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.gm-prose {
+  margin: 10px 0 0;
+  font-family: var(--serif);
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--lead);
+  font-variation-settings: "opsz" 20;
+}
+.gm-aside {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  border-left: 2px solid var(--rule-2);
+  padding-left: 10px;
+}
+.gm-when {
+  font-family: var(--body);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+  padding: 2px 7px;
+  border: 1px solid var(--rule-2);
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.gm-when.is-now {
+  color: #fff;
+  background: var(--s-good);
+  border-color: var(--s-good);
+}
+/* Dynasty-points lines */
+.gm-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gm-line {
+  display: grid;
+  grid-template-columns: 130px 1fr 120px;
+  align-items: center;
+  gap: 12px;
+}
+.gm-line-label {
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.gm-line-bar {
+  height: 8px;
+  border-radius: 3px;
+  background: var(--rail-track);
+  overflow: hidden;
+}
+.gm-line-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--garnet);
+}
+.gm-line-val {
+  font-size: 12.5px;
+  color: var(--muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* Effect/support chips */
+.gm-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gm-chip {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+  padding-left: 14px;
+  position: relative;
+}
+.gm-chip::before {
+  content: "▸";
+  position: absolute;
+  left: 0;
+  color: var(--gold);
+}
+.gm-chip strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+/* Coordinators */
+.gm-coaches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.gm-coach {
+  flex: 1 1 210px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  background: var(--card);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.gm-coach-role {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--garnet);
+}
+.gm-coach-name {
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 550;
+  color: var(--ink);
+}
+.gm-coach-meta {
+  font-size: 11.5px;
+  color: var(--faint);
+}
+/* Class split */
+.gm-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.gm-split-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--body);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+.gm-slot {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.gm-slot-n {
+  font-variant-numeric: tabular-nums;
+  color: var(--garnet);
+  font-weight: 600;
+}
+.gm-empty {
+  font-size: 13px;
+  color: var(--faint);
+  font-style: italic;
+}
+/* Hours */
+.gm-hours {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gm-hour {
+  display: grid;
+  grid-template-columns: 54px 1fr auto;
+  align-items: baseline;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.gm-hour-num {
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 550;
+  color: var(--garnet);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.gm-hour-who {
+  font-size: 14px;
+  color: var(--ink);
+}
+.gm-hour-pos {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--faint);
+  margin-right: 4px;
+}
+.gm-hour-meta {
+  font-size: 11.5px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* NIL */
+.gm-nil {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.gm-nil-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.gm-nil-tag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.gm-nil-row p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+@media (max-width: 640px) {
+  .gm-split {
+    grid-template-columns: 1fr;
+  }
+  .gm-line {
+    grid-template-columns: 100px 1fr 96px;
+  }
+}
+
 /* ── Weekly Briefing page ─────────────────────────────────────────────────── */
 .bf-list {
   display: flex;

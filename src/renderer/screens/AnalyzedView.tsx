@@ -2,10 +2,11 @@ import { useState } from "react";
 import type { AnalyzeResult } from "../../../electron/api-types";
 import { Briefing } from "./Briefing";
 import { RosterLedger } from "./RosterLedger";
+import { GmOffice } from "./GmOffice";
 import { Blueprint } from "./Blueprint";
 import { WarRoom } from "./WarRoom";
 
-type Tab = "briefing" | "ledger" | "blueprint" | "warroom";
+type Tab = "briefing" | "ledger" | "gm" | "blueprint" | "warroom";
 
 // Shell for an analyzed save: a slim top nav (team identity, tabs, reopen) over
 // the active page. Keeps the two content screens focused on their own content.
@@ -44,6 +45,15 @@ export function AnalyzedView({
           <button
             type="button"
             role="tab"
+            aria-selected={tab === "gm"}
+            className={tab === "gm" ? "active" : ""}
+            onClick={() => setTab("gm")}
+          >
+            The GM
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={tab === "blueprint"}
             className={tab === "blueprint" ? "active" : ""}
             onClick={() => setTab("blueprint")}
@@ -69,6 +79,8 @@ export function AnalyzedView({
         <Briefing data={data} />
       ) : tab === "ledger" ? (
         <RosterLedger data={data} />
+      ) : tab === "gm" ? (
+        <GmOffice data={data} />
       ) : tab === "blueprint" ? (
         <Blueprint data={data} />
       ) : (

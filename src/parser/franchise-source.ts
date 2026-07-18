@@ -25,6 +25,7 @@ const PRELOAD_UNIQUE_IDS = [
   2332540366, // ProspectTargetSchool[] (top-schools array)
   220276943, // RecruitingBoard         (per-team hours budget)
   3987156317, // UserRecruitTarget       (the user's actual board targets)
+  1860529246, // Coach                   (HC + coordinators for the AI GM plan)
 ];
 
 /** Open a raw CFB 27 dynasty save read-only and expose the tables the app needs
