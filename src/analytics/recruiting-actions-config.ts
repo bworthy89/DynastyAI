@@ -124,3 +124,22 @@ export const DEALBREAKER_STRONG_GRADE = "Bminus";
  *  NOT official EA). Sum the recruit's key motivation grades: >= hardSellAt → a
  *  hard sell pays off; <= sendHouseAt → grades too weak, favor Send the House. */
 export const SELL_HEURISTIC = { hardSellAt: 21, sendHouseAt: 18 } as const;
+
+/** Maps the save's `RecruitingActionType` strings (from feedback entries,
+ *  lower-cased) to our action keys, so the journal reconciler can compare the
+ *  game's real HoursSpent against the assumed costs above. Verified against a
+ *  live Wk-2 Tulane save. */
+export const ACTION_TYPE_ALIASES: Record<string, RecruitAction> = {
+  scouting: "scout",
+  offerscholarship: "offer",
+  visitrecruitsschool: "visit",
+  schedulevisit: "visit",
+  contactfriendsandfamily: "friendsFamily",
+  searchsocialmedia: "socialMedia",
+  sendthehouse: "sendTheHouse",
+  generichoursaction_first: "socialMedia",
+  dmtheplayer: "dm",
+  softsell: "softSell",
+  hardsell: "hardSell",
+  sway: "sway",
+};

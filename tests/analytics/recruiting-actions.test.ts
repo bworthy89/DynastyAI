@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { hoursPoolFor, hoursCap } from "../../src/analytics/recruiting-actions.js";
+import { hoursPoolFor, hoursCap, reconcileActionCosts } from "../../src/analytics/recruiting-actions.js";
 import { HOURS_POOL, ACTIONS } from "../../src/analytics/recruiting-actions-config.js";
 
 describe("hoursPoolFor", () => {
@@ -58,5 +58,41 @@ describe("action economy config consistency", () => {
 
   it("does not resurrect the fake Contact HS Coaches action", () => {
     expect(Object.keys(ACTIONS)).not.toContain("hsCoaches");
+  });
+});
+
+describe("reconcileActionCosts (self-verify from real feedback entries)", () => {
+  it("confirms an assumed cost the game agrees with (F&F = 25h)", () => {
+    const r = reconcileActionCosts([{ type: "ContactFriendsAndFamily", hours: 25 }]);
+    const ff = r.find((x) => x.action === "friendsFamily")!;
+    expect(ff).toMatchObject({ assumed: 25, observed: 25, agrees: true, samples: 1 });
+  });
+
+  it("flags drift where the game disagrees (visit logs 50h vs assumed 10)", () => {
+    const r = reconcileActionCosts([{ type: "VisitRecruitsSchool", hours: 50 }]);
+    const v = r.find((x) => x.action === "visit")!;
+    expect(v.observed).toBe(50);
+    expect(v.assumed).toBe(10);
+    expect(v.agrees).toBe(false);
+  });
+
+  it("ignores 0-hour entries (offer/schedule-visit log 0, billed separately)", () => {
+    const r = reconcileActionCosts([{ type: "OFFERSCHOLARSHIP", hours: 0 }, { type: "SCHEDULEVISIT", hours: 0 }]);
+    expect(r).toHaveLength(0);
+  });
+
+  it("takes the most common observed cost across samples", () => {
+    const r = reconcileActionCosts([
+      { type: "VisitRecruitsSchool", hours: 50 },
+      { type: "VisitRecruitsSchool", hours: 50 },
+      { type: "VisitRecruitsSchool", hours: 10 },
+    ]);
+    const v = r.find((x) => x.action === "visit")!;
+    expect(v.observed).toBe(50);
+    expect(v.samples).toBe(3);
+  });
+
+  it("ignores action types it doesn't recognize", () => {
+    expect(reconcileActionCosts([{ type: "SomethingNew", hours: 12 }])).toHaveLength(0);
   });
 });
