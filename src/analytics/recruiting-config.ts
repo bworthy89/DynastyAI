@@ -42,6 +42,32 @@ export const REC_THRESHOLDS = {
   contested: 35,
 };
 
+// ── NIL offer suggestion (fund at expectation, push if needed) ───────────────
+// The base suggested offer is a prospect's expected NIL. We only push ABOVE
+// expectation for a high-priority target we're not already winning, scaled by
+// (how high the priority) × (how contested), capped — so a push appears only
+// when both hold, and overpays stay disciplined (they permanently raise floors).
+
+/** Max fraction over expectation the engine will ever suggest (0.40 → 140%). */
+export const NIL_PUSH_MAX = 0.4;
+
+/** Below this push fraction it isn't worth permanently raising a floor, so the
+ *  offer snaps back to expectation (at-ask). */
+export const NIL_PUSH_MIN = 0.05;
+
+/** Win% at/above which a race is "winning enough" that no push is warranted. */
+export const NIL_WINNING = 60;
+
+/** Priority band the push scales across (≤LO → no priority boost, ≥HI → full). */
+export const NIL_PRI_LO = 50;
+export const NIL_PRI_HI = 90;
+
+/** How much heavier a PORTAL slot weighs than an HS slot when splitting the
+ *  recruiting-NIL pool across channels — transfer battles are NIL-dominated
+ *  (compressed window, motivations already known). 1.5 = a portal target draws
+ *  1.5× the NIL a HS target does. Heuristic; tune against real portal outcomes. */
+export const PORTAL_NIL_WEIGHT = 1.5;
+
 // Position groups a recruit's position maps into for the need lookup are shared
 // with the roster engine (POSITION_TO_GROUP in config.ts).
 export type { GroupKey };
