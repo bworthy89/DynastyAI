@@ -348,6 +348,29 @@ export interface NeedGridGroupView {
   channelHint: string | null; // "portal" | "hs" | null
 }
 
+/** One position group's target on the recruiting board: how many, via which
+ *  channel, and the year the need opens. */
+export interface BoardSlotView {
+  group: string; // e.g. "OL"
+  name: string; // e.g. "Offensive Line"
+  channel: string; // "portal" | "hs"
+  count: number;
+  needYear: number; // the year the group first falls short
+  reason: string;
+}
+
+/** The recruiting Class Plan (Board Composition): how many to sign this cycle and
+ *  the per-position HS/portal split, capped at the 35-board limit. */
+export interface BoardPlanView {
+  returners: number; // roster still here next year
+  openSpots: number; // 85 − returners = spots to fill this cycle
+  classSize: number; // top-line target signees
+  boardTotal: number; // total board targets (≤ 35)
+  hsTotal: number;
+  portalTotal: number;
+  slots: BoardSlotView[]; // priority order (earliest need first)
+}
+
 /** The full result of analyzing one save. */
 export interface AnalyzeResult {
   team: string;
@@ -366,4 +389,5 @@ export interface AnalyzeResult {
   summary: TeamSummaryView; // unit rollups + class pulse
   coach: CoachView; // Coach Point advisor
   needGrid: NeedGridGroupView[]; // 4-year roster projection → recruiting channel per group
+  boardPlan: BoardPlanView; // recruiting class composition: how many, HS vs portal
 }

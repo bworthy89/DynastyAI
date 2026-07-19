@@ -203,40 +203,55 @@ export function GmOffice({ data }: { data: AnalyzeResult }): React.JSX.Element {
         </Section>
       ) : null}
 
-      {/* Recruiting class */}
-      <Section title="The Class" when="regular" current={cur} note={`${p.recruitingClass.totalTransfers} portal targets to reload, ${p.recruitingClass.totalHs} high-school recruits for the two-year outlook.`}>
-        <div className="gm-split">
-          <div className="gm-split-col">
-            <div className="gm-split-h">
-              Portal Targets <span className="gm-when">End of Season</span>
-            </div>
-            {p.recruitingClass.transfers.map((s, i) => (
-              <div className="gm-slot" key={i}>
-                <span className="gm-slot-grp">{s.group}</span>
-                <span className="gm-slot-reason">{s.reason}</span>
-                <span className="gm-slot-n">×{s.count}</span>
+      {/* Recruiting class — Board Composition (the "how many" rail): class size
+          from open roster spots + a Need-Grid-driven HS/portal split, 35-capped. */}
+      {data.boardPlan ? (
+        <Section
+          title="The Class"
+          when="regular"
+          current={cur}
+          note={`Sign ~${data.boardPlan.classSize} this cycle (${data.boardPlan.openSpots} open roster spots) — ${data.boardPlan.portalTotal} portal + ${data.boardPlan.hsTotal} high-school targets on the board (35 max).`}
+        >
+          <div className="gm-split">
+            <div className="gm-split-col">
+              <div className="gm-split-h">
+                Portal Targets <span className="gm-when">Offseason · immediate</span>
               </div>
-            ))}
-          </div>
-          <div className="gm-split-col">
-            <div className="gm-split-h">
-              High-School Recruits <span className="gm-when">Regular Season</span>
+              {data.boardPlan.slots.filter((s) => s.channel === "portal").length === 0 ? (
+                <p className="gm-empty">No immediate holes to reload via the portal.</p>
+              ) : (
+                data.boardPlan.slots
+                  .filter((s) => s.channel === "portal")
+                  .map((s, i) => (
+                    <div className="gm-slot" key={i}>
+                      <span className="gm-slot-grp">{s.name}</span>
+                      <span className="gm-slot-reason">needed by Yr {s.needYear}</span>
+                      <span className="gm-slot-n">×{s.count}</span>
+                    </div>
+                  ))
+              )}
             </div>
-            {p.recruitingClass.hsRecruits.length === 0 ? (
-              <p className="gm-empty">No looming two-year holes to pre-empt.</p>
-            ) : (
-              p.recruitingClass.hsRecruits.map((s, i) => (
-                <div className="gm-slot" key={i}>
-                  <span className="gm-slot-grp">{s.group}</span>
-                  <span className="gm-slot-reason">{s.reason}</span>
-                  <span className="gm-slot-n">×{s.count}</span>
-                </div>
-              ))
-            )}
+            <div className="gm-split-col">
+              <div className="gm-split-h">
+                High-School Recruits <span className="gm-when">In-season · develop</span>
+              </div>
+              {data.boardPlan.slots.filter((s) => s.channel === "hs").length === 0 ? (
+                <p className="gm-empty">No later-year holes to pre-empt with HS recruits.</p>
+              ) : (
+                data.boardPlan.slots
+                  .filter((s) => s.channel === "hs")
+                  .map((s, i) => (
+                    <div className="gm-slot" key={i}>
+                      <span className="gm-slot-grp">{s.name}</span>
+                      <span className="gm-slot-reason">develop for Yr {s.needYear}</span>
+                      <span className="gm-slot-n">×{s.count}</span>
+                    </div>
+                  ))
+              )}
+            </div>
           </div>
-        </div>
-        <GmTake>{p.recruitingClass.prose}</GmTake>
-      </Section>
+        </Section>
+      ) : null}
 
       {/* Hours */}
       <Section

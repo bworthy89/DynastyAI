@@ -17,10 +17,12 @@ export const CONFIDENCE_BY_YEAR: Record<number, Confidence> = {
   4: "speculative",
 };
 
-/** A hole's opening year routes it to a recruiting channel: near-term holes want
- *  immediate portal help; later holes want a HS recruit with development runway.
- *  Years <= this go portal; later years go HS. */
-export const PORTAL_THROUGH_YEAR = 2;
+/** A hole's opening year routes it to a recruiting channel. Only a hole opening
+ *  NEXT season (Yr 1) is urgent enough for the portal (immediate impact); a hole
+ *  with any runway (Yr 2+) is better filled by a HS recruit who develops into it.
+ *  Years <= this go portal; later years go HS. Lower = more HS-weighted — HS is
+ *  the volume pipeline, the portal a small NIL-heavy supplement for crises. */
+export const PORTAL_THROUGH_YEAR = 1;
 
 /** Annual OVR growth by development trait (heuristic — EA hasn't published a
  *  curve), scaled by the facilities-grade multiplier below. */

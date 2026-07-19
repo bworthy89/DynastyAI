@@ -8,11 +8,11 @@ function mk(position: string, schoolYear: Player["schoolYear"], overall = 78, de
 const groupOf = (grid: ReturnType<typeof buildNeedGrid>, g: string) => grid.find((x) => x.group === g)!;
 
 describe("channelForYear", () => {
-  it("routes near-term holes to the portal (yr 1-2)", () => {
+  it("routes a next-season hole to the portal (immediate impact)", () => {
     expect(channelForYear(1)).toBe("portal");
-    expect(channelForYear(2)).toBe("portal");
   });
-  it("routes later holes to high school (yr 3-4, development runway)", () => {
+  it("routes holes with runway to high school (yr 2+, development)", () => {
+    expect(channelForYear(2)).toBe("hs");
     expect(channelForYear(3)).toBe("hs");
     expect(channelForYear(4)).toBe("hs");
   });

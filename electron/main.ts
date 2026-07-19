@@ -16,6 +16,7 @@ import { analyzeSchedule } from "../src/analytics/schedule.js";
 import { analyzeNation } from "../src/analytics/nation.js";
 import { buildTeamSummary } from "../src/analytics/team-summary.js";
 import { buildNeedGrid } from "../src/analytics/need-grid.js";
+import { buildBoardPlan } from "../src/analytics/board-composition.js";
 import { analyzeCoach } from "../src/analytics/coach.js";
 import { applyCoachAdvice } from "../src/ai/coach-advisor.js";
 import { jsonFolderProvider, type RecordProvider } from "../src/parser/source.js";
@@ -191,16 +192,27 @@ async function analyzeWith(
       prose: coachVoice.prose, usingLlm: coachVoice.usingLlm,
     };
 
-    // 4-year Need-Grid: project each position group forward and route each hole
-    // to a recruiting channel (portal for a near-term hole, HS for a later one).
-    // The roster is the current players, grouped in the analysis.
-    const needGrid = buildNeedGrid(analysis.groups.flatMap((g) => g.players)).map((g) => ({
+    // 4-year Need-Grid + Board Composition, both off the current roster (the
+    // players grouped in the analysis). The Need-Grid routes each hole to a
+    // channel; the board plan sizes the class and splits it HS vs portal.
+    const roster = analysis.groups.flatMap((g) => g.players);
+    const needGrid = buildNeedGrid(roster).map((g) => ({
       group: g.group,
       name: GROUP_NAMES[g.group],
       years: g.years,
       firstNeedYear: g.firstNeedYear,
       channelHint: g.channelHint,
     }));
+    const bp = buildBoardPlan(roster);
+    const boardPlan = {
+      returners: bp.returners,
+      openSpots: bp.openSpots,
+      classSize: bp.classSize,
+      boardTotal: bp.boardTotal,
+      hsTotal: bp.hsTotal,
+      portalTotal: bp.portalTotal,
+      slots: bp.slots.map((s) => ({ group: s.group, name: GROUP_NAMES[s.group], channel: s.channel, count: s.count, needYear: s.needYear, reason: s.reason })),
+    };
 
     return {
       team: analysis.team,
@@ -219,6 +231,7 @@ async function analyzeWith(
       summary: buildTeamSummary(analysis, board),
       coach,
       needGrid,
+      boardPlan,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

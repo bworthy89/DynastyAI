@@ -1,6 +1,7 @@
 import { franchiseSaveProvider } from "../parser/franchise-source.js";
 import { analyzeFromProvider } from "../analytics/engine.js";
 import { buildNeedGrid } from "../analytics/need-grid.js";
+import { buildBoardPlan } from "../analytics/board-composition.js";
 import { GROUP_NAMES, type GroupKey } from "../analytics/config.js";
 
 // Eyeball the 4-year Need-Grid against a real roster (build step: wiring L1).
@@ -22,6 +23,12 @@ async function main() {
     const traj = g.years.map((y) => `${y.status.slice(0, 4).padEnd(4)}${String(y.projectedDepth).padStart(2)}`).join(" ");
     const route = g.firstNeedYear ? `Y${g.firstNeedYear} → ${g.channelHint}` : "—";
     console.log(`  ${GROUP_NAMES[g.group as GroupKey].padEnd(16)} ${nowStatus.slice(0, 5).padEnd(6)} ${traj}   ${route}`);
+  }
+
+  const plan = buildBoardPlan(roster);
+  console.log(`\nClass Plan — sign ~${plan.classSize} this cycle (${plan.openSpots} open spots) · ${plan.portalTotal} portal + ${plan.hsTotal} HS · board ${plan.boardTotal}/35`);
+  for (const s of plan.slots) {
+    console.log(`  ${GROUP_NAMES[s.group].padEnd(16)} ${s.channel.padEnd(6)} ×${s.count}  (need Yr ${s.needYear})`);
   }
 }
 
