@@ -66,6 +66,11 @@ export const BOARD_CAP = 35; // max board targets
 export const SCHOLARSHIPS_PER_SEASON = 35;
 export const VISITS_PER_WEEK = 4; // home-game / bye weekends only
 
+/** Ceiling on how many targets the board planner recommends at a single position
+ *  group in one class. Heuristic — OL/WR classes run larger, QB smaller; the
+ *  35-board cap still bounds the whole class. */
+export const MAX_TARGETS_PER_GROUP = 5;
+
 /** The calendar window that sets the weekly pool size (three separate pools). */
 export type HoursWindow = "preseason" | "inSeason" | "portal";
 
