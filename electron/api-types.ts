@@ -218,6 +218,9 @@ export interface GmPlanView {
   recruitingClass: { transfers: GmClassSlotView[]; hsRecruits: GmClassSlotView[]; totalTransfers: number; totalHs: number; prose: string };
   hours: {
     total: number; assigned: number; cap: number; contestable: number;
+    stickyCommitted: number; // sticky (influence / pitch) hours that auto-repeat each week
+    returnedFreed: number; // returned (scout / offer / visit) hours freed on advance
+    available: number; // total − sticky = hours free to redeploy this week
     allocatedTotal: number; recommendTotal: number;
     allocations: GmHourView[]; prose: string;
   };

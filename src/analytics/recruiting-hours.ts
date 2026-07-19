@@ -4,6 +4,7 @@ import {
   DEALBREAKER_GRADE_FIELD,
   DEALBREAKER_MIN_GRADE,
   type RecruitAction,
+  type HourBucket,
 } from "./recruiting-actions-config.js";
 
 // LAYER 6 (core) — the weekly hours-planner primitives: the returned/sticky pool
@@ -23,6 +24,50 @@ export interface HoursSplit {
   stickyCommitted: number; // sticky actions auto-repeat → re-consume their hours
   returnedFreed: number; // scout/offer/visit freed up on advance
   available: number; // pool − sticky = hours free to redeploy this week
+}
+
+/** Classify one of the board's active actions (from readRecruitActions, which
+ *  carries a string key + label) into its returned/sticky bucket, by matching to
+ *  a config action. The config's ACTIONS[...].bucket is the single source of the
+ *  returned/sticky rule; this maps the board's looser keys onto it. Unmatched →
+ *  a cheap sticky influence action (the safe default). */
+export function boardActionBucket(key: string, label: string): HourBucket {
+  const s = `${key} ${label}`.toLowerCase();
+  const ck: RecruitAction = /visit/.test(s)
+    ? "visit"
+    : /scholar/.test(s)
+      ? "offer"
+      : /scout/.test(s)
+        ? "scout"
+        : /hard/.test(s)
+          ? "hardSell"
+          : /soft/.test(s)
+            ? "softSell"
+            : /sway/.test(s)
+              ? "sway"
+              : /house/.test(s)
+                ? "sendTheHouse"
+                : /friend|family|coach/.test(s)
+                  ? "friendsFamily"
+                  : /message|\bdm\b/.test(s)
+                    ? "dm"
+                    : "socialMedia";
+  return ACTIONS[ck].bucket;
+}
+
+/** The returned/sticky split of the weekly pool across the WHOLE board, summing
+ *  the OBSERVED hours on each active action (the real cost the game charged).
+ *  Sticky actions auto-repeat and re-consume; returned (scout/offer/visit) free
+ *  up on advance → available = pool − sticky. */
+export function boardHoursSplit(pool: number, actions: { key: string; label: string; hours: number }[]): HoursSplit {
+  let sticky = 0;
+  let returned = 0;
+  for (const a of actions) {
+    if (boardActionBucket(a.key, a.label) === "sticky") sticky += a.hours;
+    else returned += a.hours;
+  }
+  const p = Math.max(0, pool);
+  return { pool: p, stickyCommitted: sticky, returnedFreed: returned, available: Math.max(0, p - sticky) };
 }
 
 /** Split the refreshed weekly pool by the returned/sticky rule. Sticky actions

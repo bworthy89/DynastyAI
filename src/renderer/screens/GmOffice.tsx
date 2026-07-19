@@ -258,14 +258,15 @@ export function GmOffice({ data }: { data: AnalyzeResult }): React.JSX.Element {
         title="Recruiting Hours"
         when="regular"
         current={cur}
-        note={`${p.hours.total.toLocaleString()} weekly hours · ${p.hours.cap} max per recruit. Hours are spent on actions (Social Media 5h · Friends & Family 25h · Hard Sell 40h · Send the House 50h · Visits). Shows what's committed and the next action; remembers week to week.`}
+        note={`${p.hours.total.toLocaleString()} weekly hours · ${p.hours.cap} max per recruit. This week: ${p.hours.stickyCommitted ?? 0}h locked into sticky actions (influence & pitches auto-repeat) · ${p.hours.available ?? p.hours.total}h free to redeploy (scouting, offers, visits return each week). Shows what's committed + the next action.`}
       >
         {p.hours.allocations.length === 0 ? (
           <p className="gm-empty">Load your recruiting board and the GM will show what's committed to each prospect and the next action to run.</p>
         ) : (
           <>
             <div className="gm-hours-sum">
-              <span><strong>{p.hours.allocatedTotal}</strong> hrs committed</span>
+              <span><strong>{p.hours.stickyCommitted ?? p.hours.allocatedTotal}</strong> hrs locked</span>
+              <span><strong>{p.hours.available ?? p.hours.total}</strong> hrs free</span>
               <span><strong>{p.hours.recommendTotal}</strong> hrs recommended</span>
               <span><strong>{p.hours.contestable}</strong> live target{p.hours.contestable === 1 ? "" : "s"}</span>
             </div>

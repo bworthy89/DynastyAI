@@ -18,6 +18,7 @@ import {
   type StageKey,
 } from "./gm-config.js";
 import type { RecruitView, NilTag, Momentum } from "./recruiting.js";
+import { boardHoursSplit } from "./recruiting-hours.js";
 
 const TEAM_UID = 3359508968;
 
@@ -83,9 +84,12 @@ export interface GmHoursPlan {
   cap: number; // per-prospect weekly cap
   pool: number; // the weekly hour budget (RecruitingHoursTotal)
   assigned: number; // board-level hours reported assigned in-game (context)
+  stickyCommitted: number; // Σ sticky (influence/pitch) hours that auto-repeat
+  returnedFreed: number; // Σ returned (scout/offer/visit) hours that free up on advance
+  available: number; // pool − sticky = hours free to redeploy this week
   contestable: number; // contestable targets in play
   allocatedTotal: number; // Σ hours already committed across the board
-  recommendTotal: number; // Σ hours of the recommended actions this week
+  recommendTotal: number; // Σ hours of the recommended actions this week (≤ available)
   allocations: GmHourAllocation[]; // full board, best-first
 }
 
@@ -146,6 +150,9 @@ export interface GmPlan {
     assigned: number;
     cap: number;
     contestable: number;
+    stickyCommitted: number;
+    returnedFreed: number;
+    available: number;
     allocatedTotal: number;
     recommendTotal: number;
     allocations: GmHourAllocation[];
@@ -354,6 +361,17 @@ function recommendAction(r: RecruitView): { label: string; hours: number; note: 
   return { label: "", hours: 0, note: "pushing hard already" };
 }
 
+/** The cheapest keep-warm action for a recruit — a small nudge so a target we're
+ *  not fully pushing still edges forward this week. Falls through to
+ *  recommendAction's hold when the recruit is locked / a comfortable leader. */
+function keepWarmAction(r: RecruitView): { label: string; hours: number; note: string } {
+  const full = recommendAction(r);
+  if (!full.label) return full; // locked / maintain — nothing to keep warm
+  const activeKeys = new Set((r.actions ?? []).map((a) => a.key));
+  const cheap = availableActions(r).find((a) => !activeKeys.has(a.key));
+  return cheap ? { label: cheap.label, hours: cheap.hours, note: "keep-warm" } : full;
+}
+
 /**
  * Build the recruiting plan around the game's real mechanic: hours are spent on
  * DISCRETE actions. For each prospect it reports the hours already committed (read
@@ -366,13 +384,41 @@ export function allocateHours(board: RecruitingBoard): GmHoursPlan {
   const pool = Math.max(0, board.hoursTotal);
   const assigned = Math.max(0, board.hoursAssigned);
 
+  // Returned/sticky split of the weekly pool (rail 6): sticky (influence/pitch)
+  // actions auto-repeat and keep consuming their hours; returned (scout/offer/
+  // visit) free up on advance. available = pool − sticky = free to redeploy.
+  const { stickyCommitted, returnedFreed, available } = boardHoursSplit(pool, board.recruits.flatMap((r) => r.actions ?? []));
   const recruits = [...board.recruits].sort((a, b) => b.priority - a.priority || b.winPct - a.winPct);
   const contestable = recruits.filter(isContestable);
+
+  // Spread the free pool across the whole board: PASS 1 gives every contestable
+  // recruit a cheap keep-warm action (priority order); PASS 2 upgrades the top
+  // targets to their full recommended action with whatever budget is left. So each
+  // recruit gets something and the recommended total never exceeds `available`.
+  let remaining = available;
+  const recFor = new Map<RecruitView, { label: string; hours: number; note: string }>();
+  for (const r of recruits) {
+    const warm = keepWarmAction(r);
+    if (warm.hours > 0 && warm.hours <= remaining) {
+      recFor.set(r, warm);
+      remaining -= warm.hours;
+    } else {
+      recFor.set(r, warm.hours > 0 ? { label: "", hours: 0, note: "out of hours this week" } : warm);
+    }
+  }
+  for (const r of recruits) {
+    const full = recommendAction(r);
+    const cur = recFor.get(r);
+    if (cur && full.label && full.hours > cur.hours && full.hours - cur.hours <= remaining) {
+      remaining -= full.hours - cur.hours;
+      recFor.set(r, full);
+    }
+  }
 
   const allocations: GmHourAllocation[] = recruits.map((r) => {
     const nil = r.suggestedNil ?? { amount: 0, pct: 0, tag: "none" as NilTag };
     const spendable = nil.tag === "ask" || nil.tag === "push";
-    const rec = recommendAction(r);
+    const rec = recFor.get(r) ?? { label: "", hours: 0, note: "" };
     return {
       name: r.name,
       position: r.position,
@@ -385,7 +431,7 @@ export function allocateHours(board: RecruitingBoard): GmHoursPlan {
       stageLabel: r.stageLabel || "",
       pitchesLocked: isContestable(r) && !pitchesAvailable(r.stage),
       allocated: Math.max(0, r.allocatedHours ?? 0),
-      activeActions: (r.actions ?? []).map((a) => `${a.label} ${a.hours}h`),
+      activeActions: (r.actions ?? []).map((a) => `${a.label} ${a.hours}h${a.offCap ? " · off-cap" : ""}`),
       recommendLabel: rec.label,
       recommendHours: rec.hours,
       recommendNote: rec.note,
@@ -397,7 +443,7 @@ export function allocateHours(board: RecruitingBoard): GmHoursPlan {
 
   const allocatedTotal = allocations.reduce((s, a) => s + a.allocated, 0);
   const recommendTotal = allocations.reduce((s, a) => s + a.recommendHours, 0);
-  return { cap, pool, assigned, contestable: contestable.length, allocatedTotal, recommendTotal, allocations };
+  return { cap, pool, assigned, stickyCommitted, returnedFreed, available, contestable: contestable.length, allocatedTotal, recommendTotal, allocations };
 }
 
 const STATUS_RANK: Record<Status, number> = { Critical: 0, Thin: 1, Adequate: 2, Good: 3, Elite: 4 };
@@ -567,6 +613,9 @@ export function buildGmPlan(provider: RecordProvider, analysis: RosterAnalysis, 
       assigned: hoursPlan.assigned,
       cap: hoursPlan.cap,
       contestable: hoursPlan.contestable,
+      stickyCommitted: hoursPlan.stickyCommitted,
+      returnedFreed: hoursPlan.returnedFreed,
+      available: hoursPlan.available,
       allocatedTotal: hoursPlan.allocatedTotal,
       recommendTotal: hoursPlan.recommendTotal,
       allocations: hoursPlan.allocations,

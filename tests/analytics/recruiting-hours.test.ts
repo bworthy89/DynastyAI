@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { availableHours, dealbreakerGrade, meetsDealbreaker, nextAction, type RecruitHoursCtx } from "../../src/analytics/recruiting-hours.js";
+import { availableHours, boardActionBucket, boardHoursSplit, dealbreakerGrade, meetsDealbreaker, nextAction, type RecruitHoursCtx } from "../../src/analytics/recruiting-hours.js";
 
 describe("availableHours (returned/sticky split)", () => {
   it("frees the pool minus the sticky commitments", () => {
@@ -16,6 +16,33 @@ describe("availableHours (returned/sticky split)", () => {
 
   it("never goes negative when sticky exceeds the pool", () => {
     expect(availableHours(30, ["sendTheHouse"]).available).toBe(0);
+  });
+});
+
+describe("boardHoursSplit (returned vs sticky across the board)", () => {
+  it("classifies board actions into buckets via the config", () => {
+    expect(boardActionBucket("house", "Send the House")).toBe("sticky");
+    expect(boardActionBucket("ff", "Friends & Family")).toBe("sticky");
+    expect(boardActionBucket("pitch", "Hard Pitch")).toBe("sticky");
+    expect(boardActionBucket("scholarship", "Scholarship")).toBe("returned");
+    expect(boardActionBucket("fb:VisitRecruitsSchool", "Visit")).toBe("returned");
+  });
+
+  it("frees the pool minus sticky commitments, summing observed hours", () => {
+    const actions = [
+      { key: "house", label: "Send the House", hours: 50 }, // sticky
+      { key: "ff", label: "Friends & Family", hours: 25 }, // sticky
+      { key: "scholarship", label: "Scholarship", hours: 5 }, // returned
+      { key: "fb:VisitRecruitsSchool", label: "Visit", hours: 50 }, // returned
+    ];
+    const s = boardHoursSplit(400, actions);
+    expect(s.stickyCommitted).toBe(75);
+    expect(s.returnedFreed).toBe(55);
+    expect(s.available).toBe(325); // 400 − 75 sticky
+  });
+
+  it("never goes negative when sticky exceeds the pool", () => {
+    expect(boardHoursSplit(30, [{ key: "house", label: "Send the House", hours: 50 }]).available).toBe(0);
   });
 });
 

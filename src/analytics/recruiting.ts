@@ -132,14 +132,17 @@ export interface RecruitAction {
   key: string;
   label: string;
   hours: number;
+  offCap?: boolean; // off the per-prospect cap (visits) — draws on the team pool, not the 50/prospect cap
 }
 
 // The boolean influence-action fields on a target → their labels + hour costs.
 const INFLUENCE_ACTIONS: { field: string; key: string; label: string; hours: number }[] = [
   { field: "SearchSocialMedia", key: "social", label: "Social Media", hours: 5 },
   { field: "ContactFriendsAndFamily", key: "ff", label: "Friends & Family", hours: 25 },
-  { field: "ContactHighSchoolCoaches", key: "hsc", label: "HS Coaches", hours: 25 },
   { field: "SendTheHouse", key: "house", label: "Send the House", hours: 50 },
+  // NOTE: "ContactHighSchoolCoaches" was removed here — that action does not exist
+  // in CFB27 (confirmed with the user). DM ("DMThePlayer"?) is a real in-game sticky
+  // action but its save field name is unconfirmed, so it's intentionally not read yet.
 ];
 
 const truthy = (v: unknown): boolean => v === true || String(v ?? "").toLowerCase() === "true";
@@ -185,10 +188,15 @@ export function readRecruitActions(provider: RecordProvider, target: Row): { all
       actions.push({ key: "scholarship", label: "Scholarship", hours: 5 });
       continue;
     }
-    const hours = num(e["HoursSpent"]);
-    if (hours <= 0) continue; // scouting and other 0-hour feedback — not an allocation
-    const label = /visit/i.test(type) ? "Visit" : type.replace(/([a-z])([A-Z])/g, "$1 $2");
-    actions.push({ key: `fb:${type}`, label, hours });
+    const logged = num(e["HoursSpent"]);
+    if (logged <= 0) continue; // scouting and other 0-hour feedback — not an allocation
+    const isVisit = /visit/i.test(type);
+    const label = isVisit ? "Visit" : type.replace(/([a-z])([A-Z])/g, "$1 $2");
+    // A visit's cost is PROXIMITY-based (the logged HoursSpent is the real cost —
+    // e.g. 15h for a close recruit, more when far). Visits are OFF the per-prospect
+    // cap (they draw on the team pool and return weekly), so show the real cost but
+    // keep it out of the prospect's allocated total.
+    actions.push({ key: `fb:${type}`, label, hours: logged, offCap: isVisit || undefined });
   }
 
   // Queued weekly influence actions (boolean fields).
@@ -202,7 +210,9 @@ export function readRecruitActions(provider: RecordProvider, target: Row): { all
     actions.push({ key: "pitch", label: `${sway} Pitch`, hours: /hard/i.test(sway) ? 40 : 20 });
   }
 
-  return { allocatedHours: actions.reduce((s, a) => s + a.hours, 0), actions };
+  // Per-prospect allocated hours exclude off-cap actions (visits) — those draw on
+  // the team pool, not the 50/prospect cap.
+  return { allocatedHours: actions.reduce((s, a) => s + (a.offCap ? 0 : a.hours), 0), actions };
 }
 
 /** The user's standing among a prospect's interested schools: how many schools
