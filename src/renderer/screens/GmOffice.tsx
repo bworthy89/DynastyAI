@@ -2,7 +2,7 @@ import type { AnalyzeResult, GmPlanView } from "../../../electron/api-types";
 
 // The AI GM — one integrated season plan. Every number is engine-computed from
 // the save (the Dynasty Points split, facility tier, class shape, hour weights);
-// the prose is the GM's reasoning (Claude, or deterministic). Sections are tagged
+// the prose is the GM's reasoning (the LLM, or deterministic). Sections are tagged
 // with the Dynasty calendar stage each move becomes actionable, and the stage
 // you're in right now is highlighted.
 
@@ -14,9 +14,33 @@ const STAGE_LABEL: Record<string, string> = {
   other: "Any time",
 };
 
+const NIL_PHASE_LABEL: Record<string, string> = {
+  rebuild: "a rebuild",
+  ascending: "ascending",
+  contender: "a contender",
+};
+
+const NIL_TILT_LABEL: Record<string, string> = {
+  recruiting: "Tilt Recruiting",
+  split: "Split",
+  roster: "Tilt Roster",
+};
+
+const NIL_OFFER_TAG: Record<string, string> = { ask: "at ask", push: "push", hold: "hold", none: "—" };
+
 function StageChip({ when, current }: { when: string; current: string }): React.JSX.Element {
   const now = when === current;
   return <span className={`gm-when${now ? " is-now" : ""}`}>{STAGE_LABEL[when] ?? when}{now ? " · now" : ""}</span>;
+}
+
+/** The GM's prose, demoted behind a toggle so the numbers lead. */
+function GmTake({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return (
+    <details className="gm-take">
+      <summary>GM's take</summary>
+      <p>{children}</p>
+    </details>
+  );
 }
 
 function Section({
@@ -92,7 +116,7 @@ export function GmOffice({ data }: { data: AnalyzeResult }): React.JSX.Element {
             </div>
           ))}
         </div>
-        <p className="gm-prose">{p.points.prose}</p>
+        <GmTake>{p.points.prose}</GmTake>
       </Section>
 
       {/* Facilities */}
@@ -109,7 +133,7 @@ export function GmOffice({ data }: { data: AnalyzeResult }): React.JSX.Element {
             </span>
           ))}
         </div>
-        <p className="gm-prose">{p.facilities.prose}</p>
+        <GmTake>{p.facilities.prose}</GmTake>
       </Section>
 
       {/* Staff */}
@@ -132,30 +156,67 @@ export function GmOffice({ data }: { data: AnalyzeResult }): React.JSX.Element {
             </span>
           ))}
         </div>
-        <p className="gm-prose">{p.staff.prose}</p>
-        <p className="gm-aside">
-          Separate currency: your coach <strong>{p.staff.coachName}</strong>
-          {p.staff.coachArchetype ? ` (${p.staff.coachArchetype})` : ""} upgrades via Coach Points, not Dynasty Points — and only your own tree.
-        </p>
+        <GmTake>{p.staff.prose}</GmTake>
       </Section>
 
+      {/* Coach Points — the user's own coach tree (separate currency) */}
+      {data.coach.present ? (
+        <Section
+          title="Coach Points"
+          when="other"
+          current={cur}
+          note={`${data.coach.name} · ${data.coach.archetype}${data.coach.specialty ? ` · ${data.coach.specialty}` : ""} · Level ${data.coach.level} · ${data.coach.prestige} — a separate currency, your own coach's tree only${data.coach.newToProgram ? " · you just took the job (talents carry over)" : ""}.`}
+        >
+          <div className="cp-stats">
+            <div className="cp-stat"><span className="cp-num">{data.coach.points}</span><span className="cp-lbl">points to spend</span></div>
+            <div className="cp-stat"><span className="cp-num">{data.coach.totalPurchasable}</span><span className="cp-lbl">talents open now</span></div>
+            <div className="cp-stat"><span className="cp-num">{data.coach.unlockedTrees}/{data.coach.unlockedTrees + data.coach.lockedTrees}</span><span className="cp-lbl">trees unlocked</span></div>
+            <div className="cp-stat"><span className="cp-num">{data.coach.totalSpent}</span><span className="cp-lbl">points invested</span></div>
+          </div>
+          {data.coach.activeTreeName ? (
+            <div className="cp-focus">
+              <span className="cp-focus-tree">
+                {data.coach.activeTreeName} tree
+                {data.coach.activeTierCost > 0 ? (
+                  <span className="cp-focus-cost">
+                    {data.coach.activeTreeFlat ? `${data.coach.activeTierCost} CP each` : `from ${data.coach.activeTierCost} CP / tier`}
+                  </span>
+                ) : null}
+              </span>
+              {data.coach.focusBranches.length > 0 ? (
+                <span className="cp-focus-branches">
+                  <span className="cp-focus-label">target</span>
+                  {data.coach.focusBranches.map((b) => (
+                    <span className="cp-focus-chip" key={b}>{b}</span>
+                  ))}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+          <div className="cp-rec">
+            <span className="cp-rec-tag">
+              The Call
+              <span className={`bp-call-src ${data.coach.usingLlm ? "is-llm" : ""}`}>{data.coach.usingLlm ? "GPT-5.6" : "computed"}</span>
+            </span>
+            <p className="cp-rec-body">{data.coach.prose}</p>
+          </div>
+        </Section>
+      ) : null}
+
       {/* Recruiting class */}
-      <Section title="The Class" when="regular" current={cur} note={`~${p.recruitingClass.totalTransfers} transfers to plug now, ~${p.recruitingClass.totalHs} high-school recruits for the two-year outlook.`}>
+      <Section title="The Class" when="regular" current={cur} note={`${p.recruitingClass.totalTransfers} portal targets to reload, ${p.recruitingClass.totalHs} high-school recruits for the two-year outlook.`}>
         <div className="gm-split">
           <div className="gm-split-col">
             <div className="gm-split-h">
-              Transfers <span className="gm-when">End of Season</span>
+              Portal Targets <span className="gm-when">End of Season</span>
             </div>
-            {p.recruitingClass.transfers.length === 0 ? (
-              <p className="gm-empty">No immediate holes — your starters are set for this year.</p>
-            ) : (
-              p.recruitingClass.transfers.map((s, i) => (
-                <div className="gm-slot" key={i}>
-                  <span>{s.group}</span>
-                  <span className="gm-slot-n">×{s.count}</span>
-                </div>
-              ))
-            )}
+            {p.recruitingClass.transfers.map((s, i) => (
+              <div className="gm-slot" key={i}>
+                <span className="gm-slot-grp">{s.group}</span>
+                <span className="gm-slot-reason">{s.reason}</span>
+                <span className="gm-slot-n">×{s.count}</span>
+              </div>
+            ))}
           </div>
           <div className="gm-split-col">
             <div className="gm-split-h">
@@ -166,59 +227,126 @@ export function GmOffice({ data }: { data: AnalyzeResult }): React.JSX.Element {
             ) : (
               p.recruitingClass.hsRecruits.map((s, i) => (
                 <div className="gm-slot" key={i}>
-                  <span>{s.group}</span>
+                  <span className="gm-slot-grp">{s.group}</span>
+                  <span className="gm-slot-reason">{s.reason}</span>
                   <span className="gm-slot-n">×{s.count}</span>
                 </div>
               ))
             )}
           </div>
         </div>
-        <p className="gm-prose">{p.recruitingClass.prose}</p>
+        <GmTake>{p.recruitingClass.prose}</GmTake>
       </Section>
 
       {/* Hours */}
-      <Section title="Recruiting Hours" when="regular" current={cur} note={`${p.hours.total.toLocaleString()} hours/week to spread across your board.`}>
+      <Section
+        title="Recruiting Hours"
+        when="regular"
+        current={cur}
+        note={`${p.hours.total.toLocaleString()} weekly hours · ${p.hours.cap} max per recruit. Hours are spent on actions (Social Media 5h · Friends & Family 25h · Hard Sell 40h · Send the House 50h · Visits). Shows what's committed and the next action; remembers week to week.`}
+      >
         {p.hours.allocations.length === 0 ? (
-          <p className="gm-empty">Load your recruiting board and the GM will weight your hours across it.</p>
+          <p className="gm-empty">Load your recruiting board and the GM will show what's committed to each prospect and the next action to run.</p>
         ) : (
-          <div className="gm-hours">
-            {p.hours.allocations.map((a, i) => (
-              <div className="gm-hour" key={i}>
-                <span className="gm-hour-num">{a.hours}</span>
-                <span className="gm-hour-who">
-                  <span className="gm-hour-pos">{a.position}</span> {a.name}
-                </span>
-                <span className="gm-hour-meta">
-                  pri {a.priority} · win {a.winPct}%
-                </span>
-              </div>
-            ))}
-          </div>
+          <>
+            <div className="gm-hours-sum">
+              <span><strong>{p.hours.allocatedTotal}</strong> hrs committed</span>
+              <span><strong>{p.hours.recommendTotal}</strong> hrs recommended</span>
+              <span><strong>{p.hours.contestable}</strong> live target{p.hours.contestable === 1 ? "" : "s"}</span>
+            </div>
+            <div className="gm-hours">
+              {p.hours.allocations.map((a, i) => (
+                <div className={`gm-hour${!a.recommendLabel ? " is-idle" : ""}${a.locked ? " is-locked" : ""}`} key={i}>
+                  <span className="gm-hour-num">{a.recommendLabel ? `${a.recommendHours}h` : "—"}</span>
+                  <span className="gm-hour-who">
+                    <span className="gm-hour-pos">{a.position}</span> {a.name}
+                    {a.locked ? (
+                      <span className="gm-lock">locked</span>
+                    ) : a.rank > 0 && a.rankSize > 0 ? (
+                      <span className={`gm-rank gm-rank-${a.trend}`}>
+                        #{a.rank}/{a.rankSize}
+                        {a.trend === "up" ? " ▲" : a.trend === "down" ? " ▼" : ""}
+                      </span>
+                    ) : null}
+                    {a.recommendLabel ? (
+                      <span className="gm-action">→ {a.recommendLabel}</span>
+                    ) : a.recommendNote ? (
+                      <span className="gm-hold">{a.recommendNote}</span>
+                    ) : null}
+                  </span>
+                  <span className="gm-hour-meta">
+                    {a.stageLabel ? <span className="gm-hour-stage">{a.stageLabel}</span> : null}
+                    {a.pitchesLocked ? <span className="gm-hour-gate">pitch @ Top 5</span> : null}
+                    {a.allocated > 0 ? <span className="gm-hour-have">have {a.activeActions.join(", ")}</span> : null}
+                    {a.nilTag === "ask" || a.nilTag === "push" ? (
+                      <span className="gm-hour-nil">NIL {a.nilAmount.toLocaleString()}{a.nilTag === "push" ? "＋" : ""}</span>
+                    ) : null}
+                    {a.influenceDelta ? (
+                      <span className={`gm-hour-inf ${a.influenceDelta > 0 ? "up" : "down"}`}>
+                        {a.influenceDelta > 0 ? "+" : ""}{a.influenceDelta} inf
+                      </span>
+                    ) : null}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </>
         )}
-        <p className="gm-prose">{p.hours.prose}</p>
+        <GmTake>{p.hours.prose}</GmTake>
       </Section>
 
       {/* NIL */}
-      <Section title="NIL" when="regular" current={cur}>
-        <div className="gm-nil">
-          <div className="gm-nil-row">
-            <span className="gm-nil-tag">Recruit NIL <span className="gm-when">Regular Season</span></span>
-            <p>{p.nil.recruitStrategy}</p>
-          </div>
-          <div className="gm-nil-row">
-            <span className="gm-nil-tag">Roster NIL <span className="gm-when">End of Season</span></span>
-            <p>{p.nil.rosterStrategy}</p>
-          </div>
+      <Section
+        title="NIL"
+        when="regular"
+        current={cur}
+        note={`One budget, two sides — you usually land OR keep, rarely both. Your program reads as ${NIL_PHASE_LABEL[p.nil.phase]}.`}
+      >
+        <div className="gm-nil-tilt">
+          {(["recruiting", "split", "roster"] as const).map((t) => (
+            <span key={t} className={`gm-tilt${p.nil.tilt === t ? " is-on" : ""}`}>
+              {NIL_TILT_LABEL[t]}
+            </span>
+          ))}
         </div>
-        <p className="gm-prose">{p.nil.prose}</p>
+
+        {/* Recruit NIL — concrete per-target offers */}
+        <div className="gm-nil-head">
+          <span className="gm-nil-h-title">Recruit NIL <span className="gm-when">Regular Season</span></span>
+          <span className="gm-nil-h-budget">
+            <strong>{p.nil.recruitSuggested.toLocaleString()}</strong> / {p.nil.recruitBudget.toLocaleString()} pts · {p.nil.recruitFunded} funded
+          </span>
+        </div>
+        {p.nil.offers.length > 0 ? (
+          <div className="gm-offers">
+            {p.nil.offers.map((o, i) => (
+              <div className="gm-offer" key={i}>
+                <span className="gm-offer-amt">{o.amount}</span>
+                <span className="gm-offer-who">
+                  <span className="gm-offer-pos">{o.position}</span> {o.name}
+                </span>
+                <span className={`gm-offer-tag tag-${o.tag}`}>{NIL_OFFER_TAG[o.tag]}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="gm-empty">No recruit-NIL offers to make yet — load your board and its expectations populate here.</p>
+        )}
+        <GmTake>{p.nil.recruitStrategy}</GmTake>
+
+        {/* Roster NIL — retention budget */}
+        <div className="gm-nil-head">
+          <span className="gm-nil-h-title">Roster NIL <span className="gm-when">End of Season</span></span>
+          <span className="gm-nil-h-budget"><strong>{p.nil.rosterBudget.toLocaleString()}</strong> pts to retain</span>
+        </div>
+        <GmTake>{p.nil.rosterStrategy}</GmTake>
       </Section>
 
       <footer>
-        Every figure — the point split, your facility tier and ceiling, the class shape, the hour weights — is computed from your save.{" "}
+        Every figure — the point split, your facility tier, the class shape, the hour and NIL allocations — is computed from your save.{" "}
         {p.usingLlm
-          ? "Claude wrote the GM's reasoning from those numbers."
-          : "The reasoning is generated locally; add an API key in settings to have Claude voice it."}{" "}
-        Exact NIL dollar amounts and transfer specifics populate once those in-season windows open.
+          ? "GPT-5.6's reasoning sits behind each “GM's take.”"
+          : "The reasoning behind each “GM's take” is generated locally; add an API key in settings to have GPT-5.6 voice it."}
       </footer>
     </div>
   );

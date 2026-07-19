@@ -1,16 +1,21 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { AI_MODEL } from "./config.js";
+import type { LlmClient } from "./llm.js";
 import type { RecruitView } from "../analytics/recruiting.js";
 import { POSITION_TO_GROUP, GROUP_NAMES, type GroupKey } from "../analytics/config.js";
+import { proseNumbers } from "./guardrail.js";
 
-// Lets Claude make the recruiting CALL (the recommendation) and write the WHY,
+// Lets the LLM make the recruiting CALL (the recommendation) and write the WHY,
 // working strictly from the engine's computed facts. The engine still owns every
 // number (priority, win %, need, influence); the LLM only chooses the action and
 // explains the trade-off. A missing key, an API error, an out-of-set label, or a
 // why that invents a number all fall back to the deterministic call per-recruit.
 
 const RECOMMENDATIONS = ["Secure now", "Go all-in", "Swing", "Reduce", "Drop target"] as const;
-const MAX_TOKENS = 4096; // headroom for a full board of short judgments
+
+// The whole board is one batched call, so the token budget must scale with it — a
+// base plus ~per-recruit headroom (an enum + a 1–2 sentence why), capped so a huge
+// board can't exceed the model limit. A flat budget truncated large boards, and a
+// truncated reply fails JSON.parse and discards the ENTIRE batch to deterministic.
+const tokenBudget = (count: number): number => Math.min(8192, 512 + count * 120);
 
 const SYSTEM = [
   "You are a college-football recruiting coordinator advising a head coach on their board.",
@@ -92,11 +97,11 @@ function allowedNumbers(f: RecruitFacts): Set<number> {
 }
 
 function inventsNumber(prose: string, allowed: Set<number>): boolean {
-  return (prose.match(/\d+/g) ?? []).map(Number).some((n) => !allowed.has(n));
+  return proseNumbers(prose).some((n) => !allowed.has(n)); // digits AND spelled-out figures
 }
 
-class ClaudeRecruitingAdvisor {
-  constructor(private readonly client: Anthropic) {}
+class RecruitingWriter {
+  constructor(private readonly client: LlmClient) {}
 
   async advise(facts: RecruitFacts[]): Promise<Record<string, RecruitDecision>> {
     const schema = {
@@ -119,34 +124,30 @@ class ClaudeRecruitingAdvisor {
       additionalProperties: false,
     };
 
-    const res = await this.client.messages.create({
-      model: AI_MODEL,
-      max_tokens: MAX_TOKENS,
+    return (await this.client.complete({
       system: SYSTEM,
-      output_config: { format: { type: "json_schema", schema } },
-      messages: [{ role: "user", content: JSON.stringify({ recruits: facts }) }],
-    } as Anthropic.MessageCreateParamsNonStreaming);
-
-    const block = res.content.find((b) => b.type === "text");
-    if (!block || block.type !== "text") return {};
-    return JSON.parse(block.text) as Record<string, RecruitDecision>;
+      user: JSON.stringify({ recruits: facts }),
+      schema,
+      schemaName: "recruiting_calls",
+      maxTokens: tokenBudget(facts.length),
+    })) as Record<string, RecruitDecision>;
   }
 }
 
-/** Overlay Claude's recommendation + why onto the board where valid; otherwise
+/** Overlay the LLM's recommendation + why onto the board where valid; otherwise
  *  keep the engine's deterministic call. Returns the (possibly) revised recruits
  *  and whether any came from the LLM. */
 export async function applyRecruitingAdvice(
   recruits: RecruitView[],
   groups: GroupContext[],
-  client?: Anthropic,
+  client?: LlmClient,
 ): Promise<{ recruits: RecruitView[]; usingLlm: boolean }> {
   if (!client || recruits.length === 0) return { recruits, usingLlm: false };
 
   const facts = buildFacts(recruits, groups);
   let decisions: Record<string, RecruitDecision>;
   try {
-    decisions = await new ClaudeRecruitingAdvisor(client).advise(facts);
+    decisions = await new RecruitingWriter(client).advise(facts);
   } catch {
     return { recruits, usingLlm: false };
   }

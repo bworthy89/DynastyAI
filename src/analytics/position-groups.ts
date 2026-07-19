@@ -7,7 +7,7 @@ export function groupRoster(roster: Player[]): GroupedRoster {
   const groups = { QB: [], RB: [], WR: [], TE: [], OL: [], DL: [], LB: [], CB: [], S: [], ST: [] } as GroupedRoster;
   for (const p of roster) {
     const g = POSITION_TO_GROUP[p.position];
-    if (!g) throw new Error(`Unmapped position: ${p.position}`);
+    if (!g) continue; // unmapped position (e.g. LS) isn't a scored group — skip, don't sink the whole analysis
     groups[g].push(p);
   }
   return groups;

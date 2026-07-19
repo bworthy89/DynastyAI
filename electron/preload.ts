@@ -1,5 +1,5 @@
-import { contextBridge, ipcRenderer } from "electron";
-import type { AnalyzeResult, KeyStatus } from "./api-types.js";
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
+import type { AnalyzeResult, AnalyzeStepId, KeyStatus, LanInfo } from "./api-types.js";
 
 // The typed API surface exposed to the renderer as `window.api`.
 // Keep this small and explicit: every method maps to one vetted IPC channel.
@@ -19,14 +19,26 @@ const api = {
   /** Analyzes a save-export JSON folder and resolves to the flattened roster result. */
   analyze: (folder: string): Promise<AnalyzeResult> => ipcRenderer.invoke("analyze", folder),
 
-  /** Whether an Anthropic API key is set (and its source). Never returns the key. */
+  /** Whether an OpenAI API key is set (and its source). Never returns the key. */
   getKeyStatus: (): Promise<KeyStatus> => ipcRenderer.invoke("getKeyStatus"),
 
-  /** Saves an Anthropic API key (stored encrypted). Resolves to the new status. */
+  /** Saves an OpenAI API key (stored encrypted). Resolves to the new status. */
   setKey: (key: string): Promise<KeyStatus> => ipcRenderer.invoke("setKey", key),
 
   /** Removes the saved API key. Resolves to the new status. */
   clearKey: (): Promise<KeyStatus> => ipcRenderer.invoke("clearKey"),
+
+  /** LAN companion-server info (URL + access code) for connecting a phone. */
+  getLanInfo: (): Promise<LanInfo> => ipcRenderer.invoke("getLanInfo"),
+
+  /** Subscribe to analysis progress — the main process pushes the stage it's on
+   *  ("reading" → "scoring" → …) so the loading UI can show real steps. Returns an
+   *  unsubscribe fn; call it on unmount. The one main→renderer push in the bridge. */
+  onAnalyzeProgress: (cb: (step: AnalyzeStepId) => void): (() => void) => {
+    const listener = (_e: IpcRendererEvent, step: AnalyzeStepId): void => cb(step);
+    ipcRenderer.on("analyze:progress", listener);
+    return () => ipcRenderer.removeListener("analyze:progress", listener);
+  },
 };
 
 contextBridge.exposeInMainWorld("api", api);

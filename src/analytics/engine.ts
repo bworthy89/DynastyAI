@@ -1,5 +1,6 @@
 import { jsonFolderProvider, type RecordProvider } from "../parser/source.js";
 import { findUserTeam } from "../domain/normalize-team.js";
+import { formatStage } from "../domain/normalize-season.js";
 import { rosterForTeam } from "../domain/normalize-player.js";
 import { programResources } from "../domain/program.js";
 import { groupRoster } from "./position-groups.js";
@@ -23,6 +24,7 @@ export function analyzeRoster(folder: string): RosterAnalysis {
  *  or a live franchise save). */
 export function analyzeFromProvider(provider: RecordProvider) {
   const season = provider.records(SEASON_UID)[0];
+  if (!season) throw new Error("No season record found (the SeasonInfo table is empty or absent).");
   const teamRows = provider.records(TEAM_UID);
   const team = findUserTeam(teamRows);
   const resources = programResources(teamRows);
@@ -49,7 +51,7 @@ export function analyzeFromProvider(provider: RecordProvider) {
   return {
     team: team.name,
     season: Number(season.CurrentSeasonYear),
-    stage: String(season.CurrentStage),
+    stage: formatStage(String(season.CurrentStage)),
     week: Number(season.CurrentWeek) || 0,
     dynastyYear: Number(season.CurrentYear) || 0, // 0-based year index within this dynasty
     rosterSize: roster.length,

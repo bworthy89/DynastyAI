@@ -26,6 +26,13 @@ const PRELOAD_UNIQUE_IDS = [
   220276943, // RecruitingBoard         (per-team hours budget)
   3987156317, // UserRecruitTarget       (the user's actual board targets)
   1860529246, // Coach                   (HC + coordinators for the AI GM plan)
+  4049338978, // SeasonGame              (the schedule + results — Dynasty Hub)
+  2377187865, // Stadium                 (venue names for matchup previews)
+  1386036480, // ActiveTalentTree        (the user coach's talent tree — Coach Point advisor)
+  1474184911, // TalentSubTreeStatus[]   (the coach's sub-tree list)
+  1725084110, // TalentSubTreeStatus     (per-sub-tree node unlock state)
+  3598605949, // RecruitingActionFeedbackEntry[] (per-recruit action list)
+  2349105625, // RecruitingActionFeedbackEntry   (an action: HoursSpent + RecruitingActionType)
 ];
 
 /** Open a raw CFB 27 dynasty save read-only and expose the tables the app needs

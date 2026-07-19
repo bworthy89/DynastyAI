@@ -1,7 +1,7 @@
 import type { AnalyzeResult, BriefingItemView } from "../../../electron/api-types";
 
 // The Weekly Coach Briefing — the landing view. The engine finds the candidate
-// signals from the roster, recruiting board, and blueprint; with a key, Claude
+// signals from the roster, recruiting board, and blueprint; with a key, the LLM
 // curates the five that matter and voices them. Category is engine-assigned, so
 // the chip/stripe severity is always honest (never LLM-chosen).
 
@@ -64,8 +64,8 @@ export function Briefing({ data }: { data: AnalyzeResult }): React.JSX.Element {
       <footer>
         Every item is computed from your save — recruiting influence, roster health, and your Dynasty Points.{" "}
         {b.usingLlm
-          ? "Claude selected the ones that matter this week and wrote them from those numbers."
-          : "The briefing is assembled locally. Add an API key in settings to have Claude curate and voice it."}
+          ? "GPT-5.6 selected the ones that matter this week and wrote them from those numbers."
+          : "The briefing is assembled locally. Add an API key in settings to have GPT-5.6 curate and voice it."}
         {!b.hasPrior ? " Advance a week and reopen to unlock week-over-week changes — lead flips, new commits, injuries." : ""}
       </footer>
     </div>

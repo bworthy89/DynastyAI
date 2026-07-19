@@ -7,6 +7,22 @@
 // This file is intentionally self-contained (no engine imports): it is the
 // wire contract, decoupled from the internal engine types it is derived from.
 
+/** Ordered stages of a full analysis, pushed over the "analyze:progress" channel
+ *  (main → renderer) so the loading UI can show the real step it's on instead of
+ *  a single static spinner. Steps flagged `llm` only take real time when an OpenAI
+ *  key is set; without one they run deterministically and flash past. Shared by
+ *  the main process (emitter) and the renderer (checklist) so the two can't drift. */
+export const ANALYZE_STEPS = [
+  { id: "reading", label: "Reading the save", llm: false },
+  { id: "scoring", label: "Scoring the roster", llm: false },
+  { id: "notes", label: "Writing scouting notes", llm: true },
+  { id: "recruiting", label: "Reading the recruiting board", llm: true },
+  { id: "plan", label: "Building the season plan", llm: true },
+] as const;
+
+/** The id of one analysis stage (see ANALYZE_STEPS). */
+export type AnalyzeStepId = (typeof ANALYZE_STEPS)[number]["id"];
+
 /** Health band for a position group, always rendered alongside a text label. */
 export type GroupStatus = "Elite" | "Good" | "Adequate" | "Thin" | "Critical";
 
@@ -39,11 +55,22 @@ export interface GroupView {
   subscores: { starterQuality: number; depth: number; backupQuality: number; future: number };
 }
 
-/** Whether an Anthropic API key is available for LLM prose, and where it came
+/** Whether an OpenAI API key is available for LLM prose, and where it came
  *  from. The key value itself is never sent to the renderer. */
 export interface KeyStatus {
   hasKey: boolean;
   source: "saved" | "env" | "none";
+}
+
+/** LAN companion-server info, so the desktop can show where a phone connects. */
+export interface LanInfo {
+  running: boolean;
+  code: string; // access code the phone enters
+  ip: string; // the PC's LAN IPv4
+  apiPort: number;
+  uiPort: number;
+  url: string; // full phone URL (code prefilled)
+  qr: string; // QR of `url` as a PNG data URL ("" if generation failed)
 }
 
 /** One Dynasty-Points allocation line in the Blueprint recommendation. */
@@ -51,6 +78,7 @@ export interface BlueprintLineView {
   key: string; // "facilities" | "rosterNil" | "recruitsNil" | "staff"
   label: string;
   pct: number; // whole %, the 4 lines sum to 100
+  points: number; // exact Dynasty Points; the 4 lines sum to `remaining`
   score: number; // raw 0..100 value score
   reason: string;
 }
@@ -62,6 +90,8 @@ export interface BlueprintView {
   spent: number;
   lines: BlueprintLineView[]; // sorted by pct desc
   topLineKey: string; // the biggest marginal gain
+  allocationCall: string; // concrete "allocate X to Y" recommendation
+  allocationSource: "llm" | "deterministic"; // whether the LLM voiced it
   note: string;
 }
 
@@ -85,6 +115,15 @@ export interface RecruitView {
   hoursSpent: number; // hours assigned to this target (in-season)
   scholarship: string; // ScholarshipStatus
   favorite: boolean;
+  nil: {
+    expectation: number; offer: number; offerPct: number;
+    status: "none" | "under" | "at" | "over";
+    floorRaised: boolean;
+  };
+  suggestedNil: { amount: number; pct: number; tag: "ask" | "push" | "hold" | "none" };
+  stage: "top10" | "top5" | "top3" | "verbal" | "hard" | "signed" | "unknown";
+  stageLabel: string; // "" when unknown
+  flip: { locked: boolean; note: string };
 }
 
 /** The Recruiting War Room: the user's board, ranked by program value. */
@@ -93,7 +132,7 @@ export interface RecruitingView {
   hoursTotal: number; // weekly recruiting-hours budget
   hoursAssigned: number; // hours assigned so far
   recruits: RecruitView[]; // the board, ranked
-  usingLlm: boolean; // true if Claude made the recommendation calls
+  usingLlm: boolean; // true if the LLM made the recommendation calls
 }
 
 /** One item in the Weekly Coach Briefing. */
@@ -104,7 +143,7 @@ export interface BriefingItemView {
 }
 
 /** The Weekly Coach Briefing: the week's most important items, curated from the
- *  roster/recruiting/blueprint engines and (with a key) voiced by Claude. */
+ *  roster/recruiting/blueprint engines and (with a key) voiced by the LLM. */
 export interface BriefingView {
   header: string;
   week: number;
@@ -112,7 +151,7 @@ export interface BriefingView {
   hasPrior: boolean; // false on the first-ever open of this dynasty (no diff yet)
   priorLabel: string; // e.g. "Year 1 · Wk 6" — the week we compared against ("" if none)
   items: BriefingItemView[];
-  usingLlm: boolean; // true if Claude curated + wrote the briefing
+  usingLlm: boolean; // true if the LLM curated + wrote the briefing
 }
 
 // ── AI GM season plan ───────────────────────────────────────────────────────
@@ -135,21 +174,36 @@ export interface GmClassSlotView {
   group: string;
   status: GroupStatus;
   count: number;
+  reason: string;
 }
 export interface GmHourView {
   name: string;
   position: string;
   priority: number;
   winPct: number;
-  hours: number;
+  rank: number; // the user's position among the prospect's schools (1 = leading; 0 = unknown)
+  rankSize: number; // schools in the race (rivals + you)
+  trend: "up" | "down" | "flat"; // week-over-week influence momentum
+  locked: boolean; // signed / hard-commit — hours do nothing
+  stageLabel: string; // funnel stage ("Top 10" / "Top 5" / …)
+  pitchesLocked: boolean; // not yet Top 5 — Soft/Hard Sell unavailable
+  allocated: number; // hours ALREADY committed to this prospect (from the save)
+  activeActions: string[]; // discrete actions already on him (e.g. "Visit 50h")
+  recommendLabel: string; // the recommended next action ("" = hold/maintain)
+  recommendHours: number; // that action's fixed hour cost (0 when none)
+  recommendNote: string; // why, when there's no action (locked / maintain / lost)
+  nilAmount: number; // suggested NIL offer this cycle (0 when hold/none)
+  nilTag: "ask" | "push" | "hold" | "none";
+  cumulativeHours: number; // total hours invested across the cycle (persisted memory)
+  influenceDelta: number; // influence change since last stored week (persisted memory)
 }
 
 /** The AI GM's full season operating plan. Every number is engine-computed from
- *  the save; the prose fields are Claude's reasoning (or deterministic). */
+ *  the save; the prose fields are the LLM's reasoning (or deterministic). */
 export interface GmPlanView {
   stageKey: string;
   stageLabel: string;
-  usingLlm: boolean; // true if Claude wrote the reasoning
+  usingLlm: boolean; // true if the LLM wrote the reasoning
   verdict: { budget: number; remaining: number; grade: string; tierName: string; ceiling: string; prestige: number; thesis: string };
   points: { remaining: number; lines: { key: string; label: string; pct: number; points: number; reason: string }[]; prose: string };
   facilities: {
@@ -162,8 +216,114 @@ export interface GmPlanView {
     supportPriorities: GmEffectView[]; coachName: string; coachArchetype: string; prose: string;
   };
   recruitingClass: { transfers: GmClassSlotView[]; hsRecruits: GmClassSlotView[]; totalTransfers: number; totalHs: number; prose: string };
-  hours: { total: number; assigned: number; allocations: GmHourView[]; prose: string };
-  nil: { rosterSpent: number; recruitSpent: number; recruitStrategy: string; rosterStrategy: string; prose: string };
+  hours: {
+    total: number; assigned: number; cap: number; contestable: number;
+    allocatedTotal: number; recommendTotal: number;
+    allocations: GmHourView[]; prose: string;
+  };
+  nil: {
+    rosterSpent: number; recruitSpent: number;
+    phase: "rebuild" | "ascending" | "contender";
+    tilt: "recruiting" | "split" | "roster";
+    recruitBudget: number; recruitSuggested: number; recruitFunded: number; rosterBudget: number;
+    offers: { position: string; name: string; amount: number; tag: "ask" | "push" | "hold" | "none" }[];
+    recruitStrategy: string; rosterStrategy: string; prose: string;
+  };
+}
+
+/** One game on the user team's schedule — a played result or an unplayed preview. */
+export interface GameView {
+  week: number;
+  weekType: string;
+  home: boolean;
+  opponent: string;
+  opponentIndex: number;
+  played: boolean;
+  result: "W" | "L" | "T" | null;
+  teamScore: number;
+  oppScore: number;
+  network: string;
+  date: string;
+  isGameOfWeek: boolean;
+  preview: {
+    teamOvr: number; oppOvr: number;
+    teamOff: number; oppDef: number;
+    teamDef: number; oppOff: number;
+    oppRank: number; oppPrestige: number; edge: number;
+  };
+}
+
+/** The season schedule for the Dynasty Hub. */
+export interface ScheduleView {
+  team: string;
+  teamOvr: number;
+  record: { wins: number; losses: number; ties: number };
+  rank: number;
+  streak: number;
+  games: GameView[];
+  next: GameView[];
+  last: GameView[];
+}
+
+/** One team in the national poll. */
+export interface PollTeamView {
+  rank: number;
+  lastRank: number;
+  movement: number; // + up, − down, 0 held/new
+  name: string;
+  teamIndex: number;
+  ovr: number;
+  isUser: boolean;
+}
+
+/** Around the Nation — the national picture (Phase 1: the media-poll Top 25). */
+export interface NationView {
+  poll: PollTeamView[];
+  userEntry: PollTeamView | null; // pinned when the user is outside the Top 25
+  userRanked: boolean;
+}
+
+/** One unit (Offense / Defense / Special Teams) rolled up from its groups. */
+export interface UnitView {
+  key: "offense" | "defense" | "specialTeams";
+  name: string;
+  status: GroupStatus;
+  score: number;
+  neediest: { group: string; status: GroupStatus } | null;
+}
+
+/** Team Summary — the three units plus a recruiting Class Pulse, attention-colored. */
+export interface TeamSummaryView {
+  units: UnitView[];
+  classPulse: { status: GroupStatus; needsCovered: number; needsTotal: number; boardSize: number };
+}
+
+/** The Coach Point advisor — the user's head coach + talent-tree state + the
+ *  next-spend recommendation (Coach Points are a currency separate from Dynasty
+ *  Points, upgrading only this coach's own tree). */
+export interface CoachView {
+  present: boolean;
+  isUser: boolean;
+  name: string;
+  archetype: string;
+  specialty: string;
+  level: number;
+  prestige: string;
+  points: number;
+  newToProgram: boolean;
+  program: string;
+  unlockedTrees: number;
+  lockedTrees: number;
+  totalPurchasable: number;
+  totalSpent: number;
+  activeTreeName: string; // the coach's archetype tree (from DominantArchetype)
+  activeTierCost: number; // real CP cost of a tier in the active tree (entry tier)
+  activeTreeFlat: boolean; // single-tier perk tree (cost is "each", not "per tier")
+  focusBranches: string[]; // active-tree branches for the roster's weakest groups
+  unlockName: string; // best phase-fit tree to build toward unlocking ("" if none)
+  unlockReq: string; // that tree's unlock requirement
+  prose: string; // the recommendation (LLM-voiced or deterministic)
+  usingLlm: boolean;
 }
 
 /** The full result of analyzing one save. */
@@ -179,4 +339,8 @@ export interface AnalyzeResult {
   blueprint: BlueprintView; // Dynasty Points allocation advice
   recruiting: RecruitingView; // ranked recruiting board
   gmPlan: GmPlanView; // the AI GM's integrated season plan
+  schedule: ScheduleView; // the season schedule (Dynasty Hub)
+  nation: NationView; // Around the Nation — national poll (+ leaders/classes in-season)
+  summary: TeamSummaryView; // unit rollups + class pulse
+  coach: CoachView; // Coach Point advisor
 }

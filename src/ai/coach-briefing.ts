@@ -1,8 +1,7 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { AI_MODEL } from "./config.js";
+import type { LlmClient } from "./llm.js";
 import { topSignals, type Signal, type SignalCategory } from "../analytics/briefing-signals.js";
 
-// Claude curates the candidate signals into a weekly coach briefing: it PICKS the
+// The LLM curates the candidate signals into a weekly coach briefing: it PICKS the
 // five that matter and WRITES them in a coach's-morning-report voice. It never
 // invents a subject or a number — the engine produced every signal and every fact.
 // Guardrails drop any item that references an unknown signal or a number not in
@@ -76,8 +75,8 @@ interface LlmItem {
   body: string;
 }
 
-class ClaudeBriefingWriter {
-  constructor(private readonly client: Anthropic) {}
+class BriefingWriter {
+  constructor(private readonly client: LlmClient) {}
 
   async compose(signals: Signal[], ctx: BriefingContext): Promise<{ header: string; items: LlmItem[] }> {
     const ids = signals.map((s) => s.id);
@@ -115,27 +114,23 @@ class ClaudeBriefingWriter {
       "- Write a one-line header naming the team and week. No preamble, no sign-off.",
     ].join("\n");
 
-    const res = await this.client.messages.create({
-      model: AI_MODEL,
-      max_tokens: MAX_TOKENS,
+    const parsed = (await this.client.complete({
       system,
-      output_config: { format: { type: "json_schema", schema } },
-      messages: [{ role: "user", content: JSON.stringify({ context: ctx, signals }) }],
-    } as Anthropic.MessageCreateParamsNonStreaming);
-
-    const block = res.content.find((b) => b.type === "text");
-    if (!block || block.type !== "text") return { header: "", items: [] };
-    const parsed = JSON.parse(block.text) as { header?: string; items?: LlmItem[] };
+      user: JSON.stringify({ context: ctx, signals }),
+      schema,
+      schemaName: "weekly_briefing",
+      maxTokens: MAX_TOKENS,
+    })) as { header?: string; items?: LlmItem[] };
     return { header: parsed.header ?? "", items: parsed.items ?? [] };
   }
 }
 
-/** Compose the weekly briefing. With a client, Claude curates + writes (guardrailed,
+/** Compose the weekly briefing. With a client, the LLM curates + writes (guardrailed,
  *  backfilled); otherwise a deterministic briefing. Empty pool → a friendly note. */
 export async function composeBriefing(
   signals: Signal[],
   ctx: BriefingContext,
-  client?: Anthropic,
+  client?: LlmClient,
 ): Promise<BriefingResult> {
   if (signals.length === 0) {
     const body = ctx.hasPrior
@@ -148,7 +143,7 @@ export async function composeBriefing(
 
   if (client) {
     try {
-      const { header, items } = await new ClaudeBriefingWriter(client).compose(signals, ctx);
+      const { header, items } = await new BriefingWriter(client).compose(signals, ctx);
       const seen = new Set<string>();
       const valid: BriefingItem[] = [];
       for (const it of items) {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import type { AnalyzeResult, KeyStatus } from "../../../electron/api-types";
+import type { AnalyzeResult, AnalyzeStepId, KeyStatus } from "../../../electron/api-types";
 import { Settings } from "./Settings";
+import { LoadingSteps } from "../components/LoadingSteps";
 
 // The editorial cover. One primary action — open a save — plus a "reopen last"
 // affordance backed by localStorage. Analysis runs against a large save export
@@ -23,10 +24,14 @@ export function FolderSelect({
   const [pending, setPending] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [keyStatus, setKeyStatus] = useState<KeyStatus | null>(null);
+  const [step, setStep] = useState<AnalyzeStepId | null>(null);
 
   useEffect(() => {
-    void window.api.getKeyStatus().then(setKeyStatus);
+    void window.api.getKeyStatus().then(setKeyStatus).catch(() => {});
   }, []);
+
+  // Subscribe to the main process's live analysis stage for the checklist below.
+  useEffect(() => window.api.onAnalyzeProgress(setStep), []);
   const [lastFolder, setLastFolder] = useState<string | null>(() => {
     try {
       return localStorage.getItem(LAST_FOLDER_KEY);
@@ -43,6 +48,7 @@ export function FolderSelect({
   async function runAnalyze(folder: string): Promise<void> {
     setError(null);
     setPending(folder);
+    setStep("reading"); // show step 1 immediately; events advance it from here
     setPhase("loading");
     try {
       const result = await window.api.analyzeSave(folder);
@@ -102,15 +108,17 @@ export function FolderSelect({
         </div>
 
         <button type="button" className="ai-settings" onClick={() => setShowSettings(true)}>
-          Scouting notes: <strong>{keyStatus?.hasKey ? "written by Claude" : "generated locally"}</strong>
+          Scouting notes: <strong>{keyStatus?.hasKey ? "written by GPT-5.6" : "generated locally"}</strong>
           <span className="ai-settings-cog" aria-hidden="true"> · settings</span>
         </button>
 
         {phase === "loading" ? (
-          <div className="cover-status loading" role="status" aria-live="polite">
-            <span className="pulse" aria-hidden="true" />
-            Reading the save{pending ? ` — ${pending}` : ""}
-            <span className="ellipsis" aria-hidden="true" />
+          <div className="cover-status loading">
+            <div className="loading-head">
+              <span className="pulse" aria-hidden="true" />
+              Analyzing{pending ? ` — ${pending.split(/[\\/]/).pop()}` : ""}
+            </div>
+            <LoadingSteps current={step} hasKey={!!keyStatus?.hasKey} variant="cover" />
           </div>
         ) : null}
 

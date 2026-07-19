@@ -9,7 +9,9 @@ export interface GroupHealth {
 }
 
 function bandFor(score: number): Status {
-  return STATUS_BANDS.find((b) => score >= b.min)!.status;
+  // Last band is min 0, so any finite score >= 0 matches; a non-finite score falls
+  // back to the floor rather than throwing on the non-null assertion.
+  return STATUS_BANDS.find((b) => score >= b.min)?.status ?? "Critical";
 }
 
 export function groupHealth(group: GroupKey, players: Player[]): GroupHealth {

@@ -21,4 +21,8 @@ describe("buildTableIndex", () => {
   it("throws a clear error for an unknown uniqueId", () => {
     expect(() => idx.byUniqueId(999999999)).toThrow(/uniqueId 999999999/);
   });
+  it("tryByUniqueId returns the location for a known id and undefined for an unknown one", () => {
+    expect(idx.tryByUniqueId(PLAYER_UID)?.tableId).toBe(4244);
+    expect(idx.tryByUniqueId(999999999)).toBeUndefined();
+  });
 });

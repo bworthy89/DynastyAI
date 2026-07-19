@@ -9,11 +9,15 @@ import {
   MAX_SUPPORT_STAFF,
   EFFECTS,
   IMMEDIATE_NEED,
-  HOURS_WINNABILITY_FLOOR,
+  HOURS_PER_PROSPECT_CAP,
+  TRANSFER_FLOOR,
+  TRANSFER_CAP,
+  NIL_CONTENDER_OVR,
   classifyStage,
   type EffectKey,
   type StageKey,
 } from "./gm-config.js";
+import type { RecruitView, NilTag, Momentum } from "./recruiting.js";
 
 const TEAM_UID = 3359508968;
 
@@ -45,6 +49,7 @@ export interface GmClassSlot {
   group: string; // human group name
   status: Status;
   count: number; // suggested signees at this position
+  reason: string; // why this group is targeted (need / attrition / upgrade)
 }
 
 export interface GmHourAllocation {
@@ -52,7 +57,36 @@ export interface GmHourAllocation {
   position: string;
   priority: number;
   winPct: number;
-  hours: number;
+  rank: number; // the user's position among the prospect's schools (1 = leading; 0 = unknown)
+  rankSize: number; // schools in the race (rivals + you)
+  trend: Momentum; // week-over-week influence momentum (gaining / sliding / flat)
+  locked: boolean; // signed / hard-commit / locked — hours do nothing here
+  stageLabel: string; // funnel stage ("Top 10" / "Top 5" / …)
+  pitchesLocked: boolean; // contestable but not yet Top 5 — Soft/Hard Sell unavailable
+  allocated: number; // hours ALREADY committed to this prospect (real, from the save)
+  activeActions: string[]; // the discrete actions already on him (e.g. "Visit 50h")
+  recommendLabel: string; // the recommended NEXT action ("" = hold / maintain)
+  recommendHours: number; // that action's fixed hour cost (0 when none)
+  recommendNote: string; // why (locked / maintain / lost cause) when there's no action
+  nilAmount: number; // suggested NIL offer this cycle (0 when hold/none)
+  nilTag: NilTag; // ask / push / hold / none
+  cumulativeHours?: number; // total hours invested across the cycle (from persisted memory)
+  influence?: number; // the user's current influence (for week-over-week memory)
+  influenceDelta?: number; // influence change since last stored week (persisted memory)
+}
+
+/** The recruiting plan. Hours are spent on discrete ACTIONS (Social Media 5h,
+ *  Friends & Family 25h, Hard Sell 40h, Send the House 50h, Visit …), so this
+ *  shows what's already committed per prospect and recommends the next action —
+ *  never a fractional hour figure. */
+export interface GmHoursPlan {
+  cap: number; // per-prospect weekly cap
+  pool: number; // the weekly hour budget (RecruitingHoursTotal)
+  assigned: number; // board-level hours reported assigned in-game (context)
+  contestable: number; // contestable targets in play
+  allocatedTotal: number; // Σ hours already committed across the board
+  recommendTotal: number; // Σ hours of the recommended actions this week
+  allocations: GmHourAllocation[]; // full board, best-first
 }
 
 export interface GmPlan {
@@ -110,6 +144,10 @@ export interface GmPlan {
   hours: {
     total: number;
     assigned: number;
+    cap: number;
+    contestable: number;
+    allocatedTotal: number;
+    recommendTotal: number;
     allocations: GmHourAllocation[];
     prose: string;
   };
@@ -117,6 +155,13 @@ export interface GmPlan {
   nil: {
     rosterSpent: number;
     recruitSpent: number;
+    phase: NilPhase;
+    tilt: NilTilt;
+    recruitBudget: number; // recruit-NIL budget this cycle
+    recruitSuggested: number; // Dynasty Points the suggested offers commit
+    recruitFunded: number; // how many board targets got an offer
+    rosterBudget: number; // roster-NIL budget (retention)
+    offers: { position: string; name: string; amount: number; tag: NilTag }[]; // funded, highest first
     recruitStrategy: string;
     rosterStrategy: string;
     prose: string;
@@ -124,6 +169,48 @@ export interface GmPlan {
 }
 
 // ── Engine ──────────────────────────────────────────────────────────────────
+
+/** Where the program sits on the rebuild→contender arc, which sets its NIL tilt. */
+export type NilPhase = "rebuild" | "ascending" | "contender";
+export type NilTilt = "recruiting" | "split" | "roster";
+
+const STRONG_STATUS = new Set<Status>(["Elite", "Good"]);
+const WEAK_STATUS = new Set<Status>(["Critical", "Thin"]);
+
+/** National standing that gates the top phase, so roster depth alone can't crown
+ *  a G5 team a national "contender". */
+export interface NationalContext {
+  ovr: number; // team overall rating (TEAM_RATINGOVR)
+  rank: number; // media-poll rank (0 = unranked)
+}
+
+/** Place the program on the rebuild→contender arc from BOTH roster depth and
+ *  national standing. A rebuild has no stars worth protecting yet (spend NIL to
+ *  LAND players); a contender has a deep roster AND real national standing, so
+ *  its roster is the asset (spend to KEEP it); everyone else — including a deep
+ *  but unranked/low-OVR G5 roster — is ascending and splits. */
+export function classifyNilPhase(analysis: RosterAnalysis, ctx: NationalContext): { phase: NilPhase; tilt: NilTilt } {
+  let strong = 0;
+  let weak = 0;
+  for (const g of analysis.groups) {
+    if (STRONG_STATUS.has(g.status)) strong++;
+    else if (WEAK_STATUS.has(g.status)) weak++;
+  }
+  const net = strong - weak;
+  const nationallyStrong = (ctx.rank >= 1 && ctx.rank <= 25) || ctx.ovr >= NIL_CONTENDER_OVR;
+  const phase: NilPhase = net <= -2 ? "rebuild" : net >= 2 && nationallyStrong ? "contender" : "ascending";
+  const tilt: NilTilt = phase === "contender" ? "roster" : phase === "rebuild" ? "recruiting" : "split";
+  return { phase, tilt };
+}
+
+/** The recruit-NIL budget: the recruitsNil blueprint line as points of the
+ *  remaining pool. Shared by main.ts (to fund the board) and buildGmPlan (to
+ *  show the total-vs-budget) so both agree on the number. */
+export function recruitNilBudget(blueprint: { remaining: number; lines: { key: string; pct: number; points?: number }[] }): number {
+  const line = blueprint.lines.find((l) => l.key === "recruitsNil");
+  if (!line) return 0;
+  return line.points ?? Math.round((line.pct / 100) * blueprint.remaining);
+}
 
 function facilityTier(level: number) {
   return FACILITY_TIERS.find((t) => t.level === level) ?? FACILITY_TIERS[0];
@@ -198,46 +285,177 @@ function userCoachName(provider: RecordProvider, teamRow: Row): { name: string; 
   return { name, archetype: str(c["DominantArchetype"]) };
 }
 
-/** Distribute the weekly recruiting-hours budget across the board, weighting by
- *  priority and tilting toward winnable races. Rounded to tens, summing to total. */
-function allocateHours(board: RecruitingBoard): GmHourAllocation[] {
-  const total = board.hoursTotal;
-  const recruits = board.recruits;
-  if (total <= 0 || recruits.length === 0) return [];
+const clamp01 = (n: number): number => Math.max(0, Math.min(1, n));
 
-  const weights = recruits.map((r) => r.priority * (HOURS_WINNABILITY_FLOOR + (1 - HOURS_WINNABILITY_FLOOR) * (r.winPct / 100)));
-  const wsum = weights.reduce((s, w) => s + w, 0) || 1;
-
-  const raw = weights.map((w) => (w / wsum) * total);
-  const rounded = raw.map((h) => Math.max(0, Math.round(h / 10) * 10));
-  // Fix rounding drift so the plan sums to the real budget.
-  let drift = total - rounded.reduce((s, h) => s + h, 0);
-  for (let i = 0; drift !== 0 && i < rounded.length; i++) {
-    const step = drift > 0 ? 10 : -10;
-    if (rounded[i] + step >= 0) { rounded[i] += step; drift -= step; }
-  }
-
-  return recruits.map((r, i) => ({
-    name: r.name,
-    position: r.position,
-    priority: r.priority,
-    winPct: r.winPct,
-    hours: rounded[i],
-  }));
+/** A contestable target can no longer be moved with hours once it's locked in
+ *  (signed / hard commit). Everything else is in play. */
+function isContestable(r: RecruitView): boolean {
+  return !r.flip?.locked && r.stage !== "signed" && r.stage !== "hard";
 }
 
-/** Split the recruiting class into immediate-need transfers and future-hole HS
- *  recruits, grounded in the roster health projection. */
+type Action = { key: string; label: string; hours: number };
+
+// Influence actions — available from the Discovery phase (as soon as a prospect is
+// on the board). Hours are fixed by the game; you spend by choosing an action.
+const INFLUENCE_ACTIONS: Action[] = [
+  { key: "social", label: "Social Media", hours: 5 },
+  { key: "dm", label: "DM the Player", hours: 10 },
+  { key: "ff", label: "Friends & Family", hours: 25 },
+  { key: "house", label: "Send the House", hours: 50 },
+];
+
+// Pitch actions — the Pitch phase. Verified across CFB 26/27 guides: Soft Sell,
+// Hard Sell (and Sway) UNLOCK ONLY once the recruit has narrowed to their Top 5.
+const PITCH_ACTIONS: Action[] = [
+  { key: "soft", label: "Soft Sell", hours: 20 },
+  { key: "hard", label: "Hard Sell", hours: 40 },
+];
+
+/** Pitches (Soft/Hard Sell) are available only once the prospect is in his Top 5
+ *  (Top 5 / Top 3 / Verbal). Before that only influence actions can be run. */
+export function pitchesAvailable(stage: RecruitView["stage"]): boolean {
+  return stage === "top5" || stage === "top3" || stage === "verbal";
+}
+
+/** The actions actually runnable on this prospect right now, cheapest → heaviest. */
+function availableActions(r: RecruitView): Action[] {
+  const list = [...INFLUENCE_ACTIONS];
+  if (pitchesAvailable(r.stage)) list.push(...PITCH_ACTIONS);
+  return list.sort((a, b) => a.hours - b.hours);
+}
+
+/** How hard to push this prospect (0..1), from program value + how winnable the
+ *  race is + momentum — used to pick which action tier to recommend. */
+function pushIntensity(r: RecruitView): number {
+  const rankScore = r.rank > 0 && r.rankSize > 0 ? (r.rankSize - (r.rank - 1)) / r.rankSize : 0.5;
+  const base = 0.45 * clamp01((r.priority ?? 0) / 100) + 0.35 * clamp01((r.winPct ?? 0) / 100) + 0.2 * clamp01(rankScore);
+  const nudge = r.momentum === "up" ? 0.05 : r.momentum === "down" ? -0.05 : 0;
+  return clamp01(base + nudge);
+}
+
+/** The recommended NEXT action for a prospect — chosen ONLY from what's available
+ *  at his stage (no pitches before Top 5). Picks a tier from the push intensity,
+ *  skips actions already active, holds a heavily-invested leader. Always a real
+ *  action or nothing (never a fractional hour figure). */
+function recommendAction(r: RecruitView): { label: string; hours: number; note: string } {
+  if (!isContestable(r)) return { label: "", hours: 0, note: r.flip?.note || "locked" };
+  const allocated = Math.max(0, r.allocatedHours ?? 0);
+  // Comfortable leader who's already invested heavily → hold, don't overspend.
+  if (r.rank === 1 && allocated >= 40) return { label: "", hours: 0, note: "leading — maintain" };
+
+  const ladder = availableActions(r);
+  const tier = Math.max(0, Math.min(ladder.length - 1, Math.floor(pushIntensity(r) * ladder.length)));
+  const activeKeys = new Set((r.actions ?? []).map((a) => a.key));
+
+  // Recommend the tier's action; if it's already active, step up to the next new one.
+  for (let i = tier; i < ladder.length; i++) {
+    if (!activeKeys.has(ladder[i].key)) return { label: ladder[i].label, hours: ladder[i].hours, note: "" };
+  }
+  return { label: "", hours: 0, note: "pushing hard already" };
+}
+
+/**
+ * Build the recruiting plan around the game's real mechanic: hours are spent on
+ * DISCRETE actions. For each prospect it reports the hours already committed (read
+ * from the save's action entries — visits, influence actions, pitches) and
+ * recommends the next action to run, sized to how winnable and valuable the race
+ * is. No fractional "+17" — every recommendation is a named action at its fixed cost.
+ */
+export function allocateHours(board: RecruitingBoard): GmHoursPlan {
+  const cap = HOURS_PER_PROSPECT_CAP;
+  const pool = Math.max(0, board.hoursTotal);
+  const assigned = Math.max(0, board.hoursAssigned);
+
+  const recruits = [...board.recruits].sort((a, b) => b.priority - a.priority || b.winPct - a.winPct);
+  const contestable = recruits.filter(isContestable);
+
+  const allocations: GmHourAllocation[] = recruits.map((r) => {
+    const nil = r.suggestedNil ?? { amount: 0, pct: 0, tag: "none" as NilTag };
+    const spendable = nil.tag === "ask" || nil.tag === "push";
+    const rec = recommendAction(r);
+    return {
+      name: r.name,
+      position: r.position,
+      priority: r.priority,
+      winPct: r.winPct,
+      rank: r.rank ?? 0,
+      rankSize: r.rankSize ?? 0,
+      trend: (r.momentum ?? "flat") as Momentum,
+      locked: !isContestable(r),
+      stageLabel: r.stageLabel || "",
+      pitchesLocked: isContestable(r) && !pitchesAvailable(r.stage),
+      allocated: Math.max(0, r.allocatedHours ?? 0),
+      activeActions: (r.actions ?? []).map((a) => `${a.label} ${a.hours}h`),
+      recommendLabel: rec.label,
+      recommendHours: rec.hours,
+      recommendNote: rec.note,
+      nilAmount: spendable ? nil.amount : 0,
+      nilTag: nil.tag,
+      influence: r.influence?.you,
+    };
+  });
+
+  const allocatedTotal = allocations.reduce((s, a) => s + a.allocated, 0);
+  const recommendTotal = allocations.reduce((s, a) => s + a.recommendHours, 0);
+  return { cap, pool, assigned, contestable: contestable.length, allocatedTotal, recommendTotal, allocations };
+}
+
+const STATUS_RANK: Record<Status, number> = { Critical: 0, Thin: 1, Adequate: 2, Good: 3, Elite: 4 };
+
+/** The offseason portal class: always ≥ TRANSFER_FLOOR (you reload every cycle),
+ *  sized to immediate need + attrition, topped up with the weakest groups as
+ *  upgrades, capped at TRANSFER_CAP. Never returns an empty list. */
+export function transferPlan(analysis: RosterAnalysis): GmClassSlot[] {
+  const ranked = [...analysis.groups].sort(
+    (a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || b.graduating - a.graduating,
+  );
+  const nameOf = (g: (typeof ranked)[number]) => GROUP_NAMES[g.group as GroupKey] ?? g.group;
+  const slots: GmClassSlot[] = [];
+  const chosen = new Set<string>();
+  const totalCount = () => slots.reduce((n, s) => n + s.count, 0);
+
+  // 1. Immediate need (thin/critical now) and attrition (losing starters).
+  for (const g of ranked) {
+    if (IMMEDIATE_NEED.has(g.status)) {
+      slots.push({ group: nameOf(g), status: g.status, count: g.status === "Critical" ? 2 : 1, reason: `${g.status.toLowerCase()} depth now` });
+      chosen.add(g.group);
+    } else if (g.graduating > 0) {
+      slots.push({ group: nameOf(g), status: g.status, count: 1, reason: `${g.graduating} starter${g.graduating > 1 ? "s" : ""} leaving` });
+      chosen.add(g.group);
+    }
+  }
+
+  // 2. Top up to the floor with the weakest remaining groups as upgrades.
+  for (const g of ranked) {
+    if (totalCount() >= TRANSFER_FLOOR) break;
+    if (chosen.has(g.group)) continue;
+    slots.push({ group: nameOf(g), status: g.status, count: 1, reason: "best-available upgrade" });
+    chosen.add(g.group);
+  }
+
+  // 3. Cap the class, trimming the least-important (last) slots first.
+  while (totalCount() > TRANSFER_CAP && slots.length) {
+    const last = slots[slots.length - 1];
+    if (last.count > 1) last.count -= 1;
+    else slots.pop();
+  }
+  return slots;
+}
+
+/** Split the recruiting class into an always-on portal class (transfers) and
+ *  future-hole HS recruits, grounded in the roster health projection. */
 function classPlan(analysis: RosterAnalysis): Pick<GmPlan["recruitingClass"], "transfers" | "hsRecruits" | "totalTransfers" | "totalHs"> {
-  const transfers: GmClassSlot[] = [];
+  const transfers = transferPlan(analysis);
   const hsRecruits: GmClassSlot[] = [];
   for (const g of analysis.groups) {
-    const name = GROUP_NAMES[g.group as GroupKey] ?? g.group;
-    if (IMMEDIATE_NEED.has(g.status)) {
-      transfers.push({ group: name, status: g.status, count: 1 }); // one plug-and-play transfer per thin spot now
-    }
     if (IMMEDIATE_NEED.has(g.windows.plusTwo)) {
-      hsRecruits.push({ group: name, status: g.windows.plusTwo, count: g.windows.plusTwo === "Critical" ? 2 : 1 });
+      const name = GROUP_NAMES[g.group as GroupKey] ?? g.group;
+      hsRecruits.push({
+        group: name,
+        status: g.windows.plusTwo,
+        count: g.windows.plusTwo === "Critical" ? 2 : 1,
+        reason: `${g.windows.plusTwo.toLowerCase()} in two years`,
+      });
     }
   }
   return {
@@ -273,12 +491,26 @@ export function buildGmPlan(provider: RecordProvider, analysis: RosterAnalysis, 
     key: l.key,
     label: l.label,
     pct: l.pct,
-    points: Math.round((l.pct / 100) * remaining),
+    points: l.points ?? Math.round((l.pct / 100) * remaining), // exact per-line points (sum to remaining)
     reason: l.reason,
   }));
 
   const cls = classPlan(analysis);
-  const allocations = allocateHours(board);
+  const hoursPlan = allocateHours(board);
+  const nilPhase = classifyNilPhase(analysis, {
+    ovr: num(teamRow["TEAM_RATINGOVR"]),
+    rank: num(teamRow["MediaPoll_CurrentRank"]),
+  });
+
+  // Concrete recruit-NIL spend from the enriched board (suggestBoardNil ran in
+  // the composition layer, so board.recruits carry suggestedNil).
+  const recruitBudget = recruitNilBudget(analysis.blueprint);
+  const funded = board.recruits.filter((r) => r.suggestedNil.amount > 0);
+  const recruitSuggested = funded.reduce((s, r) => s + r.suggestedNil.amount, 0);
+  const offers = [...funded]
+    .sort((a, b) => b.suggestedNil.amount - a.suggestedNil.amount)
+    .slice(0, 8)
+    .map((r) => ({ position: r.position, name: r.name, amount: r.suggestedNil.amount, tag: r.suggestedNil.tag }));
   const coaches = resolveCoaches(provider, teamRow);
   const coach = userCoachName(provider, teamRow);
   const supportSlots = Math.min(prestige, MAX_SUPPORT_STAFF);
@@ -331,26 +563,62 @@ export function buildGmPlan(provider: RecordProvider, analysis: RosterAnalysis, 
     },
 
     hours: {
-      total: board.hoursTotal,
-      assigned: board.hoursAssigned,
-      allocations,
-      prose:
-        allocations.length > 0
-          ? `Concentrate your ${board.hoursTotal} weekly hours on the highest-priority winnable targets.`
-          : `Your ${board.hoursTotal} weekly hours aren't assigned yet — load your board and weight the top targets.`,
+      total: hoursPlan.pool,
+      assigned: hoursPlan.assigned,
+      cap: hoursPlan.cap,
+      contestable: hoursPlan.contestable,
+      allocatedTotal: hoursPlan.allocatedTotal,
+      recommendTotal: hoursPlan.recommendTotal,
+      allocations: hoursPlan.allocations,
+      prose: hoursProse(hoursPlan),
     },
 
     nil: {
       rosterSpent: rosterNilSpent,
       recruitSpent: recruitNilSpent,
+      phase: nilPhase.phase,
+      tilt: nilPhase.tilt,
+      recruitBudget,
+      recruitSuggested,
+      recruitFunded: funded.length,
+      rosterBudget: lines.find((l) => l.key === "rosterNil")?.points ?? 0,
+      offers,
       recruitStrategy:
-        "During the season, offer near each prospect's expectation — going above it permanently raises their floor, so save the overpays for must-win targets.",
-      rosterStrategy: `At End-of-Season, spend Roster NIL on your highest departure-risk starters (you currently commit ${rosterNilSpent.toLocaleString()} points).`,
-      prose: `Recruit NIL wins prospects in-cycle; Roster NIL (currently ${rosterNilSpent.toLocaleString()} pts) retains starters at End-of-Season.`,
+        "Offer inside the 0–200% band around each prospect's expected NIL. Above expected buys weekly influence, but permanently raises his floor — and that floor follows him onto your roster — so reserve overpays for must-win targets. Win below expected where your pipeline and school grades already carry the race.",
+      rosterStrategy: `At the End-of-Season Recap, spend Roster NIL on your highest departure-risk starters — the game flags both portal and NFL-draft risk. Players now price up on production, so a breakout underclassman is your costliest keep. Hire a Contract Specialist in the preseason to lower expectations before the bill lands (you currently commit ${rosterNilSpent.toLocaleString()} points).`,
+      prose: nilTiltProse(nilPhase, recruitNilSpent, rosterNilSpent),
     },
   };
 }
 
 function nextCeilingText(ceiling: string): string {
   return `the ${ceiling} range`;
+}
+
+/** Deterministic NIL prose: the phase-driven tilt is the headline call. */
+function nilTiltProse(p: { phase: NilPhase; tilt: NilTilt }, recruitSpent: number, rosterSpent: number): string {
+  const spend = `You've committed ${recruitSpent.toLocaleString()} to recruit NIL and ${rosterSpent.toLocaleString()} to roster NIL so far.`;
+  switch (p.phase) {
+    case "contender":
+      return `You're built to win now — your roster is your most valuable asset, so tilt the budget toward Roster NIL and let your brand sell a smaller class. Losing a star to the portal is a multi-year setback. ${spend}`;
+    case "rebuild":
+      return `You're rebuilding — no stars worth protecting yet, so tilt toward Recruiting NIL. Spend it on two or three high-leverage targets, not scattershot offers, and lean on the gems your scouting turns up. ${spend}`;
+    default:
+      return `You're ascending — you now have players worth keeping, so split the budget between landing and retaining. Over-tilting to recruiting this year costs you the young talent you just landed. ${spend}`;
+  }
+}
+
+/** Deterministic recruiting-hours prose: hours are spent on discrete actions, so
+ *  this reports what's already committed and the next actions to run. */
+function hoursProse(h: GmHoursPlan): string {
+  if (h.allocations.length === 0) {
+    return `Load your recruiting board and the GM will show what's committed to each prospect and the next action to run.`;
+  }
+  if (h.contestable === 0) {
+    return `Every board target is signed or locked — no actions to run this week.`;
+  }
+  const committed = h.allocatedTotal > 0 ? `You've committed ${h.allocatedTotal} hours across the board. ` : "";
+  const gated = h.allocations.filter((a) => a.pitchesLocked).length;
+  const gateNote = gated > 0 ? ` Soft/Hard Sell stay locked until a recruit reaches his Top 5, so ${gated} target${gated > 1 ? "s" : ""} get influence actions (Send the House, Friends & Family) for now.` : "";
+  return `${committed}Hours go on discrete actions — early on Social Media (5h), Friends & Family (25h), Send the House (50h); pitches (Soft Sell 20h, Hard Sell 40h) unlock at Top 5.${gateNote} Run the recommended action on each live target; this week's recommendations total ${h.recommendTotal} hours of your ${h.pool} pool.`;
 }

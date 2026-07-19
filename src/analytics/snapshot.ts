@@ -52,9 +52,11 @@ const str = (v: unknown): string => (v == null ? "" : String(v));
 const bool = (v: unknown): boolean => v === true || v === "true" || v === 1;
 
 /** Stable identity for a recruit on the user's board (prospects carry no asset
- *  name until they sign, so name+position is the durable key within a board). */
-export const recruitKey = (name: string, position: string): string =>
-  `${position}|${name}`.toLowerCase();
+ *  name until they sign, so name+position is the durable key within a board).
+ *  National rank disambiguates two same-name, same-position prospects in one
+ *  class; it's stable week-to-week and omitted (0) only when genuinely unknown. */
+export const recruitKey = (name: string, position: string, nationalRank = 0): string =>
+  (nationalRank > 0 ? `${position}|${name}|${nationalRank}` : `${position}|${name}`).toLowerCase();
 
 const HEALTHY = new Set(["", "invalid_", "healthy", "none", "probable"]);
 
@@ -83,7 +85,7 @@ interface SnapContext {
 export function extractSnapshot(provider: RecordProvider, ctx: SnapContext, board: RecruitingBoard): Snapshot {
   const recruits: Record<string, RecruitSnap> = {};
   for (const r of board.recruits) {
-    recruits[recruitKey(r.name, r.position)] = {
+    recruits[recruitKey(r.name, r.position, r.nationalRank)] = {
       name: r.name,
       position: r.position,
       stars: r.stars,

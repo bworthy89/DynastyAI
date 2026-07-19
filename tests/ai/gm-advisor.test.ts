@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type Anthropic from "@anthropic-ai/sdk";
+import type { LlmClient } from "../../src/ai/llm.js";
 import { applyGmAdvice } from "../../src/ai/gm-advisor.js";
 import { buildGmPlan } from "../../src/analytics/gm-plan.js";
 import type { RosterAnalysis } from "../../src/analytics/engine.js";
@@ -27,8 +27,8 @@ const board: RecruitingBoard = { onBoard: 0, hoursTotal: 700, hoursAssigned: 0, 
 
 const plan = buildGmPlan(provider, analysis, board);
 
-const mockClient = (payload: unknown): Anthropic =>
-  ({ messages: { create: async () => ({ content: [{ type: "text", text: JSON.stringify(payload) }] }) } }) as unknown as Anthropic;
+const mockClient = (payload: Record<string, unknown>): LlmClient =>
+  ({ complete: async () => payload }) as LlmClient;
 
 const NUMBERLESS = {
   thesis: "Deploy your budget behind facilities and build for the future.",
@@ -62,7 +62,7 @@ describe("applyGmAdvice", () => {
   });
 
   it("falls back cleanly when the API call throws", async () => {
-    const boom = { messages: { create: async () => { throw new Error("no net"); } } } as unknown as Anthropic;
+    const boom = { complete: async () => { throw new Error("no net"); } } as LlmClient;
     const out = await applyGmAdvice(plan, analysis, boom);
     expect(out.usingLlm).toBe(false);
   });

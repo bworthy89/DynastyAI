@@ -18,7 +18,7 @@ export function RosterLedger({ data }: { data: AnalyzeResult }): React.JSX.Eleme
       : 0;
 
   const provenance = data.usingLlm
-    ? "Scouting notes written by Claude."
+    ? "Scouting notes written by GPT-5.6."
     : "Scouting notes generated locally.";
 
   return (

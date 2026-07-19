@@ -30,6 +30,22 @@ describe("computeBlueprint", () => {
     expect(b.spent).toBe(3000);
   });
 
+  it("allocates exact point amounts per line that sum to the remaining budget", () => {
+    const b = computeBlueprint(resources({ remaining: 4095 }), [grp("Good", "Good", 2)], [player(80, "Junior")]);
+    expect(b.lines.reduce((s, l) => s + l.points, 0)).toBe(4095); // exact — no drift
+    expect(b.lines.every((l) => l.points >= 0)).toBe(true);
+    // Each line's points are within rounding of its share of the budget.
+    for (const l of b.lines) expect(Math.abs(l.points - (l.pct / 100) * 4095)).toBeLessThan(1.5);
+    // Highest-pct line gets the most points.
+    expect(b.lines[0].points).toBe(Math.max(...b.lines.map((l) => l.points)));
+  });
+
+  it("gives a concrete allocation call naming the amounts", () => {
+    const b = computeBlueprint(resources({ remaining: 4000 }), [grp("Good", "Good", 2)], [player(80, "Junior")]);
+    const topPoints = b.lines[0].points.toLocaleString();
+    expect(b.allocationCall).toContain(topPoints);
+  });
+
   it("leans Facilities for a young, development-rich roster", () => {
     const roster = Array.from({ length: 20 }, () => player(75, "Freshman", "College_Star"));
     const groups = [grp("Good", "Good", 8), grp("Good", "Good", 8)];
