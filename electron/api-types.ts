@@ -326,6 +326,28 @@ export interface CoachView {
   usingLlm: boolean;
 }
 
+/** One projected year for a position group in the 4-Year Need-Grid. */
+export interface NeedGridYearView {
+  year: number; // 1..4
+  projectedDepth: number; // bodies that year (current roster only, no incoming recruits)
+  starterOvr: number;
+  status: GroupStatus;
+  surplusDeficit: number; // projectedDepth − target (negative = short)
+  confidence: string; // "firm" | "soft" | "speculative" — decays with distance
+  assumptions: string[]; // what the deficit is conditional on
+}
+
+/** One position group's 4-year outlook: its year-by-year projection, the first
+ *  year it falls short, and the recruiting channel that hole routes to
+ *  (portal for a near-term hole, HS for a later one with development runway). */
+export interface NeedGridGroupView {
+  group: string; // e.g. "DL"
+  name: string; // e.g. "Defensive Line"
+  years: NeedGridYearView[]; // length 4
+  firstNeedYear: number | null; // first year below Adequate
+  channelHint: string | null; // "portal" | "hs" | null
+}
+
 /** The full result of analyzing one save. */
 export interface AnalyzeResult {
   team: string;
@@ -343,4 +365,5 @@ export interface AnalyzeResult {
   nation: NationView; // Around the Nation — national poll (+ leaders/classes in-season)
   summary: TeamSummaryView; // unit rollups + class pulse
   coach: CoachView; // Coach Point advisor
+  needGrid: NeedGridGroupView[]; // 4-year roster projection → recruiting channel per group
 }

@@ -15,6 +15,7 @@ import { analyzeRecruiting, suggestBoardNil, type RecruitingBoard } from "../src
 import { analyzeSchedule } from "../src/analytics/schedule.js";
 import { analyzeNation } from "../src/analytics/nation.js";
 import { buildTeamSummary } from "../src/analytics/team-summary.js";
+import { buildNeedGrid } from "../src/analytics/need-grid.js";
 import { analyzeCoach } from "../src/analytics/coach.js";
 import { applyCoachAdvice } from "../src/ai/coach-advisor.js";
 import { jsonFolderProvider, type RecordProvider } from "../src/parser/source.js";
@@ -190,6 +191,17 @@ async function analyzeWith(
       prose: coachVoice.prose, usingLlm: coachVoice.usingLlm,
     };
 
+    // 4-year Need-Grid: project each position group forward and route each hole
+    // to a recruiting channel (portal for a near-term hole, HS for a later one).
+    // The roster is the current players, grouped in the analysis.
+    const needGrid = buildNeedGrid(analysis.groups.flatMap((g) => g.players)).map((g) => ({
+      group: g.group,
+      name: GROUP_NAMES[g.group],
+      years: g.years,
+      firstNeedYear: g.firstNeedYear,
+      channelHint: g.channelHint,
+    }));
+
     return {
       team: analysis.team,
       season: analysis.season,
@@ -206,6 +218,7 @@ async function analyzeWith(
       nation: analyzeNation(provider),
       summary: buildTeamSummary(analysis, board),
       coach,
+      needGrid,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

@@ -2937,3 +2937,65 @@ footer em {
     animation: step-pulse 1.4s ease-out infinite;
   }
 }
+
+/* ── Four-Year Outlook (Ledger) — Need-Grid projection + recruiting channel ── */
+.outlook {
+  overflow-x: auto;
+  margin-top: 14px;
+}
+.outlook-tab {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--body);
+  font-size: 13px;
+  color: var(--ink);
+}
+.outlook-tab th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--faint);
+  padding: 6px 12px 8px;
+  border-bottom: 1px solid var(--rule-2);
+  white-space: nowrap;
+}
+.outlook-tab td {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--rule);
+  white-space: nowrap;
+}
+.outlook-tab .og {
+  font-weight: 600;
+  color: var(--ink);
+}
+.outlook-tab .ny {
+  color: var(--muted);
+}
+.outlook-tab .os .os-s {
+  font-weight: 600;
+}
+.outlook-tab .os .os-n {
+  color: var(--faint);
+  margin-left: 5px;
+}
+.os-elite .os-s { color: var(--s-elite); }
+.os-good .os-s { color: var(--s-good); }
+.os-adeq .os-s { color: var(--s-adeq); }
+.os-thin .os-s { color: var(--s-thin); }
+.os-crit .os-s { color: var(--s-crit); }
+.chan {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.chan-portal {
+  background: color-mix(in srgb, var(--s-crit) 13%, transparent);
+  color: var(--s-crit);
+}
+.chan-hs {
+  background: color-mix(in srgb, var(--s-good) 15%, transparent);
+  color: var(--s-good);
+}
