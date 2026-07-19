@@ -93,6 +93,33 @@ export const HOURS_POOL: { stars: number; preseason: number; inSeason: number; p
   { stars: 0.0, preseason: 250, inSeason: 200, portal: 300 },
 ];
 
+/** Letter-grade ordering for comparing My School grades (Aplus high → F low). */
+export const GRADE_RANK: Record<string, number> = {
+  Aplus: 13, A: 12, Aminus: 11, Bplus: 10, B: 9, Bminus: 8,
+  Cplus: 7, C: 6, Cminus: 5, Dplus: 4, D: 3, Dminus: 2, F: 1,
+};
+
+/** Which Team-record letter-grade field backs each recruiting dealbreaker /
+ *  motivation category. PARTIAL — only the four My School point-grades map
+ *  cleanly today. ProximityToHome / PlayingTime are per-recruit; Championship-
+ *  Contender / CoachPrestige / PlayingStyle / ProPotential aren't located yet, so
+ *  they are intentionally absent (treated as "unknown → not gated"). */
+export const DEALBREAKER_GRADE_FIELD: Record<string, string> = {
+  ConferencePrestige: "ProgramPointsConferencePrestigeGrade",
+  BrandExposure: "ProgramPointsBrandExposureGrade",
+  StadiumAtmosphere: "ProgramPointsStadiumAtmosphereGrade",
+  ProgramTraditions: "ProgramPointsProgramTraditionsGrade",
+};
+
+/** Below this grade in a recruit's dealbreaker category, flag him a dealbreaker
+ *  risk (likely unsignable — don't spend). Heuristic; the real per-recruit
+ *  minimum isn't exposed by the game. */
+export const DEALBREAKER_MIN_GRADE = "Cminus";
+
+/** A dealbreaker grade at/above this is "strong" — hard-selling it pays off;
+ *  below it, favor Send the House. */
+export const DEALBREAKER_STRONG_GRADE = "Bminus";
+
 /** Hard-sell vs Send-the-House heuristic (13-pt grade scale, community-tested —
  *  NOT official EA). Sum the recruit's key motivation grades: >= hardSellAt → a
  *  hard sell pays off; <= sendHouseAt → grades too weak, favor Send the House. */
