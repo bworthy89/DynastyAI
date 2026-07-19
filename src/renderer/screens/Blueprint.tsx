@@ -43,10 +43,21 @@ export function Blueprint({ data }: { data: AnalyzeResult }): React.JSX.Element 
         </div>
       ) : null}
 
+      {/* The exact allocation, stated plainly (LLM-voiced with a key). */}
+      <div className="bp-call">
+        <div className="bp-call-h">
+          The Allocation
+          <span className={`bp-call-src ${b.allocationSource === "llm" ? "is-llm" : ""}`}>
+            {b.allocationSource === "llm" ? "GPT-5.6" : "computed"}
+          </span>
+        </div>
+        <p className="bp-call-body">{b.allocationCall}</p>
+      </div>
+
       <div className="sec">
         Recommended Allocation
         <div className="l" />
-        <span className="sec-note">{b.remaining.toLocaleString()} points · roster-aware</span>
+        <span className="sec-note">{b.remaining.toLocaleString()} points · sums exactly</span>
       </div>
 
       <div className="bp-lines">
@@ -56,7 +67,10 @@ export function Blueprint({ data }: { data: AnalyzeResult }): React.JSX.Element 
               <span className="bp-line-label" style={{ color: LINE_COLOR[l.key] ?? "var(--ink)" }}>
                 {l.label}
               </span>
-              <span className="bp-line-pct">{l.pct}%</span>
+              <span className="bp-line-amt">
+                {l.points.toLocaleString()}
+                <span className="bp-line-pct"> pts · {l.pct}%</span>
+              </span>
             </div>
             <div className="bp-rail">
               <i style={{ width: `${l.pct}%`, background: LINE_COLOR[l.key] ?? "var(--muted)" }} />

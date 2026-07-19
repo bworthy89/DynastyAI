@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type Anthropic from "@anthropic-ai/sdk";
+import type { LlmClient } from "../../src/ai/llm.js";
 import { composeBriefing, type BriefingContext } from "../../src/ai/coach-briefing.js";
 import type { Signal } from "../../src/analytics/briefing-signals.js";
 
@@ -16,8 +16,8 @@ const signals: Signal[] = [
     headline: "You lead Kentucky for 4★ CB Shaq Blade.", facts: { name: "Shaq Blade", position: "CB", stars: 4, you: 57, rival: "Kentucky", rivalInfluence: 57, priority: 55 } },
 ];
 
-const mockClient = (payload: unknown): Anthropic =>
-  ({ messages: { create: async () => ({ content: [{ type: "text", text: JSON.stringify(payload) }] }) } }) as unknown as Anthropic;
+const mockClient = (payload: Record<string, unknown>): LlmClient =>
+  ({ complete: async () => payload }) as LlmClient;
 
 describe("composeBriefing", () => {
   it("assembles a deterministic briefing with no client", async () => {

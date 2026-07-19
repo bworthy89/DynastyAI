@@ -17,6 +17,28 @@ const REC_TONE: Record<string, string> = {
 
 const starGlyphs = (n: number): string => (n > 0 ? "★".repeat(n) : "—");
 
+const NIL_STATUS_LABEL: Record<string, string> = {
+  none: "no offer",
+  under: "below ask · weekly drag",
+  at: "at ask",
+  over: "over ask",
+};
+
+/** The engine's suggested NIL offer, in plain language, for the detail panel. */
+function suggestedNilText(r: RecruitView): string {
+  const s = r.suggestedNil;
+  switch (s.tag) {
+    case "ask":
+      return `${s.amount.toLocaleString()} — at his ${r.nil.expectation.toLocaleString()} expectation`;
+    case "push":
+      return `${s.amount.toLocaleString()} (${s.pct}%) — push above ask to close a contested race`;
+    case "hold":
+      return "hold — budget is better spent on higher-priority targets";
+    default:
+      return "set once he has an NIL expectation";
+  }
+}
+
 const FACTORS = [
   ["Talent", "talent"],
   ["Need", "need"],
@@ -73,7 +95,7 @@ export function WarRoom({ data }: { data: AnalyzeResult }): React.JSX.Element {
 
           <div className="wr-rows">
             {board.recruits.map((r, i) => (
-              <WarRoomRow key={`${r.name}-${r.position}-${i}`} r={r} index={i} />
+              <WarRoomRow key={`${r.name}-${r.position}-${r.nationalRank}`} r={r} index={i} />
             ))}
           </div>
         </>
@@ -81,7 +103,7 @@ export function WarRoom({ data }: { data: AnalyzeResult }): React.JSX.Element {
 
       <footer>
         Priority blends talent, roster need, your commit probability, and development potential — all computed from
-        your save. {board.usingLlm ? "Recommendations and rationale are written by Claude from those numbers." : "Recommendations are generated locally."} Win % is your influence against the leading rival school. Scheme fit and
+        your save. {board.usingLlm ? "Recommendations and rationale are written by GPT-5.6 from those numbers." : "Recommendations are generated locally."} Win % is your influence against the leading rival school. Scheme fit and
         per-recruit hour advice join once you're in-season.
       </footer>
     </div>
@@ -101,6 +123,20 @@ function WarRoomRow({ r, index }: { r: RecruitView; index: number }): React.JSX.
             <span className="wr-stars">{starGlyphs(r.stars)}</span>
             <span className="wr-pos">{r.position}</span>
             {r.name}
+            {r.stage !== "top10" && r.stage !== "unknown" ? (
+              <span className={`wr-stage stage-${r.stage}`}>{r.stageLabel}</span>
+            ) : null}
+            {r.suggestedNil.tag === "ask" || r.suggestedNil.tag === "push" ? (
+              <span className={`wr-nil-sug${r.suggestedNil.tag === "push" ? " is-push" : ""}`} title="Suggested NIL offer this cycle">
+                NIL {r.suggestedNil.amount}
+                {r.suggestedNil.tag === "push" ? " ↑" : ""}
+              </span>
+            ) : null}
+            {r.nil.floorRaised ? (
+              <span className="wr-nil-flag" title="Your offer sits above his original ask — a permanent floor raise that follows him onto the roster.">
+                NIL↑
+              </span>
+            ) : null}
           </div>
           <div className="wr-meta">
             {r.homeState || r.pipeline || "—"} · #{r.nationalRank || "—"} nat · #{r.positionRank || "—"} {r.position}
@@ -145,6 +181,21 @@ function WarRoomRow({ r, index }: { r: RecruitView; index: number }): React.JSX.
             {r.scholarship && r.scholarship !== "None" ? ` · ${r.scholarship}` : ""}
             {r.hoursSpent > 0 ? ` · ${r.hoursSpent} hrs/wk` : ""}
           </div>
+          <div className={`wr-nil${r.nil.floorRaised ? " is-warn" : ""}`}>
+            {r.nil.offer > 0 || r.nil.expectation > 0 ? (
+              <>
+                NIL — {r.nil.offer.toLocaleString()} offered / {r.nil.expectation.toLocaleString()} expected
+                {r.nil.offerPct > 0 ? ` (${r.nil.offerPct}%)` : ""} · {NIL_STATUS_LABEL[r.nil.status]}
+                {r.nil.floorRaised ? " · floor permanently raised" : ""}
+              </>
+            ) : (
+              <>NIL — no offer yet · opens in-season</>
+            )}
+          </div>
+          <div className="wr-nil-suggest">Suggested — {suggestedNilText(r)}</div>
+          {r.flip.note ? (
+            <div className={`wr-flip${r.flip.locked ? " is-locked" : ""}`}>Commitment — {r.flip.note}</div>
+          ) : null}
         </div>
       ) : null}
     </div>

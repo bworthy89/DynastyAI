@@ -13,4 +13,11 @@ describe("groupRoster", () => {
     expect(groups.RB.length).toBe(1);
     expect(Object.values(groups).flat().length).toBe(roster.length);
   });
+
+  it("skips a player whose position isn't mapped instead of throwing", () => {
+    const roster = [mk("LS", 70), mk("QB", 85)]; // LS (long snapper) isn't a scored group
+    const groups = groupRoster(roster);
+    expect(groups.QB.length).toBe(1);
+    expect(Object.values(groups).flat().length).toBe(1); // LS dropped, no throw
+  });
 });

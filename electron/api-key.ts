@@ -2,7 +2,7 @@ import { app, safeStorage } from "electron";
 import { existsSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-// The Anthropic API key is stored encrypted at rest via the OS keychain
+// The OpenAI API key is stored encrypted at rest via the OS keychain
 // (DPAPI on Windows, Keychain on macOS) using Electron's safeStorage. The
 // plaintext key lives only in the main process — it is never written in the
 // clear, never sent to the renderer, and never logged.
@@ -13,7 +13,7 @@ export interface KeyStatus {
 }
 
 function keyFile(): string {
-  return join(app.getPath("userData"), "anthropic-key.enc");
+  return join(app.getPath("userData"), "openai-key.enc");
 }
 
 export function storeApiKey(key: string): void {
@@ -46,15 +46,15 @@ export function readStoredKey(): string | null {
   }
 }
 
-/** Effective key for analysis: a saved key wins, else the ANTHROPIC_API_KEY env var. */
+/** Effective key for analysis: a saved key wins, else the OPENAI_API_KEY env var. */
 export function resolveApiKey(): string | null {
-  return readStoredKey() ?? (process.env["ANTHROPIC_API_KEY"]?.trim() || null);
+  return readStoredKey() ?? (process.env["OPENAI_API_KEY"]?.trim() || null);
 }
 
 /** Whether the LLM can be used and where the key came from — for the settings UI.
  *  Never exposes the key itself. */
 export function keyStatus(): KeyStatus {
   if (readStoredKey()) return { hasKey: true, source: "saved" };
-  if (process.env["ANTHROPIC_API_KEY"]?.trim()) return { hasKey: true, source: "env" };
+  if (process.env["OPENAI_API_KEY"]?.trim()) return { hasKey: true, source: "env" };
   return { hasKey: false, source: "none" };
 }

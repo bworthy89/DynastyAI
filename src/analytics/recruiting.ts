@@ -8,12 +8,217 @@ import {
   DEV_VALUE,
   NEED_BY_STATUS,
   REC_THRESHOLDS,
+  NIL_PUSH_MAX,
+  NIL_PUSH_MIN,
+  NIL_WINNING,
+  NIL_PRI_LO,
+  NIL_PRI_HI,
 } from "./recruiting-config.js";
 
 const TEAM_UID = 3359508968;
 const USER_TARGET_UID = 3987156317; // UserRecruitTarget — the user's board targets
 const ARRAY_SLOTS = Array.from({ length: 10 }, (_, i) => `ProspectTargetSchool${i}`);
 const STATUS_RANK: Record<Status, number> = { Critical: 0, Thin: 1, Adequate: 2, Good: 3, Elite: 4 };
+
+/** A board target's NIL posture: where the current offer sits against the
+ *  prospect's expected amount, and whether it has permanently raised his floor. */
+export interface TargetNil {
+  expectation: number; // the prospect's current expected NIL (0 until the window opens)
+  offer: number; // your current offer (0 = none made yet)
+  offerPct: number; // offer as % of expectation (0 if either is 0)
+  status: "none" | "under" | "at" | "over";
+  floorRaised: boolean; // offer sits above the ORIGINAL ask → permanent floor bump
+}
+
+/**
+ * Read a target's NIL offer against expectation. The offer band is 0–200% of
+ * expected: above expected buys weekly influence but permanently raises the
+ * player's floor (it follows him onto the roster), at expected is neutral,
+ * below expected is a weekly drag you take on purpose when your grades carry
+ * the race. `floorRaised` compares against the ORIGINAL ask so an already-
+ * inflated expectation still reads as a raised floor.
+ */
+export function assessTargetNil(expectation: number, original: number, offer: number): TargetNil {
+  const exp = Math.max(0, expectation);
+  const orig = original > 0 ? original : exp;
+  const off = Math.max(0, offer);
+  const offerPct = exp > 0 && off > 0 ? Math.round((off / exp) * 100) : 0;
+  let status: TargetNil["status"];
+  if (off === 0) status = "none";
+  else if (exp === 0) status = "over";
+  else if (off >= exp * 1.02) status = "over";
+  else if (off <= exp * 0.98) status = "under";
+  else status = "at";
+  const floorRaised = orig > 0 && off > orig;
+  return { expectation: exp, offer: off, offerPct, status, floorRaised };
+}
+
+/** The CFB27 commitment funnel. The save's RecruitStage baseline is "Top10"
+ *  (verified) and narrows Top10 → Top5 → Top3 → Verbal → Hard Commit → Signed. */
+export type FunnelStage = "top10" | "top5" | "top3" | "verbal" | "hard" | "signed" | "unknown";
+
+/**
+ * Normalize the save's RecruitStage into the funnel. "Top10" and "Invalid" are
+ * verified against a real save; the narrowed stages can't appear until in-season
+ * so their spelling stays permissive (substring match on the TopN / commit
+ * pattern) and anything unrecognized DEGRADES to "unknown" — which renders
+ * nothing, so a wrong guess never reaches the user.
+ */
+export function parseRecruitStage(v: unknown): FunnelStage {
+  if (typeof v !== "string") return "unknown";
+  const s = v.toUpperCase();
+  if (!s || s.includes("INVALID")) return "unknown";
+  if (s.includes("SIGN")) return "signed";
+  if (s.includes("HARD")) return "hard";
+  if (s.includes("VERBAL") || s.includes("SOFT")) return "verbal";
+  if (s.includes("TOP")) {
+    if (s.includes("3")) return "top3";
+    if (s.includes("5")) return "top5";
+    if (s.includes("10") || s.includes("8")) return "top10"; // 10 = baseline; 8 = legacy widest
+  }
+  if (s.includes("OPEN") || s.includes("INTEREST")) return "top10"; // the guide's "Open" = the Top 10 baseline
+  return "unknown";
+}
+
+const FUNNEL_LABEL: Record<FunnelStage, string> = {
+  top10: "Top 10",
+  top5: "Top 5",
+  top3: "Top 3",
+  verbal: "Verbal",
+  hard: "Hard Commit",
+  signed: "Signed",
+  unknown: "",
+};
+export function funnelStageLabel(stage: FunnelStage): string {
+  return FUNNEL_LABEL[stage];
+}
+
+export interface FlipGuidance {
+  locked: boolean; // no longer contestable (hard commit / signed)
+  note: string; // one-line late-cycle guidance ("" when nothing to say)
+}
+
+/**
+ * Given the funnel stage and whether the user leads in influence, what can you
+ * actually do? Hard/Signed are locked (dealbreaker aside). A Verbal is the
+ * volatile window: protect yours to Early Signing Day, or out-earn a rival's
+ * before ESD to flip it. Lead inference is `you >= topRival`.
+ */
+export function flipGuidance(stage: FunnelStage, youLead: boolean): FlipGuidance {
+  switch (stage) {
+    case "signed":
+      return { locked: true, note: "signed" };
+    case "hard":
+      return { locked: true, note: "locked — dealbreaker only" };
+    case "verbal":
+      return youLead
+        ? { locked: false, note: "verbal to you — hold your lead to Early Signing Day" }
+        : { locked: false, note: "verbal elsewhere — out-earn the leader before Early Signing Day to flip" };
+    case "top3":
+      return { locked: false, note: youLead ? "leading the Top 3" : "in the Top 3 — keep earning" };
+    case "top5":
+      return { locked: false, note: "in the Top 5" };
+    default:
+      // top10 baseline / unknown: nothing actionable yet, so no per-row noise.
+      return { locked: false, note: "" };
+  }
+}
+
+export type Momentum = "up" | "down" | "flat";
+
+/** A recruiting action the user has committed to a prospect (hours are spent on
+ *  discrete actions, not a granular slider). Read from the save. */
+export interface RecruitAction {
+  key: string;
+  label: string;
+  hours: number;
+}
+
+// The boolean influence-action fields on a target → their labels + hour costs.
+const INFLUENCE_ACTIONS: { field: string; key: string; label: string; hours: number }[] = [
+  { field: "SearchSocialMedia", key: "social", label: "Social Media", hours: 5 },
+  { field: "ContactFriendsAndFamily", key: "ff", label: "Friends & Family", hours: 25 },
+  { field: "ContactHighSchoolCoaches", key: "hsc", label: "HS Coaches", hours: 25 },
+  { field: "SendTheHouse", key: "house", label: "Send the House", hours: 50 },
+];
+
+const truthy = (v: unknown): boolean => v === true || String(v ?? "").toLowerCase() === "true";
+const isBinRef = (v: unknown): boolean => /^[01]{32}$/.test(String(v ?? "")) && String(v) !== "0".repeat(32);
+
+/** Collect the RecruitingActionFeedbackEntry rows a target's feedback arrays point
+ *  to (deduped across the two feedback refs). */
+function feedbackEntries(provider: RecordProvider, target: Row): Row[] {
+  const out: Row[] = [];
+  const seen = new Set<string>();
+  for (const fref of ["RecruitingFeedback", "ImmediateRecruitingFeedback"]) {
+    const arr = provider.refRecord(target[fref]);
+    if (!arr) continue;
+    for (const k of Object.keys(arr)) {
+      if (!/^RecruitingActionFeedbackEntry\d+$/.test(k)) continue;
+      const ref = arr[k];
+      if (!isBinRef(ref) || seen.has(String(ref))) continue;
+      seen.add(String(ref));
+      const e = provider.refRecord(ref);
+      if (e) out.push(e);
+    }
+  }
+  return out;
+}
+
+/** Read the actions a user has ALREADY committed to a prospect this cycle: visits
+ *  (from the action-feedback entries, which carry the real HoursSpent), plus the
+ *  queued influence actions and any active pitch. Sum = hours allocated. */
+export function readRecruitActions(provider: RecordProvider, target: Row): { allocatedHours: number; actions: RecruitAction[] } {
+  const actions: RecruitAction[] = [];
+
+  // Visits / run actions with a real hour cost, from the feedback entries. A
+  // scholarship offer (RecruitingActionType OFFERSCHOLARSHIP) is logged with 0
+  // HoursSpent, but the game bills a flat 5h the week you offer — count it
+  // explicitly, at most once per prospect. It lives only in this cycle's feedback,
+  // so it naturally drops off next week (one-time cost, no carryover).
+  let scholarshipCharged = false;
+  for (const e of feedbackEntries(provider, target)) {
+    const type = str(e["RecruitingActionType"]);
+    if (/scholar/i.test(type)) {
+      if (scholarshipCharged) continue;
+      scholarshipCharged = true;
+      actions.push({ key: "scholarship", label: "Scholarship", hours: 5 });
+      continue;
+    }
+    const hours = num(e["HoursSpent"]);
+    if (hours <= 0) continue; // scouting and other 0-hour feedback — not an allocation
+    const label = /visit/i.test(type) ? "Visit" : type.replace(/([a-z])([A-Z])/g, "$1 $2");
+    actions.push({ key: `fb:${type}`, label, hours });
+  }
+
+  // Queued weekly influence actions (boolean fields).
+  for (const a of INFLUENCE_ACTIONS) {
+    if (truthy(target[a.field])) actions.push({ key: a.key, label: a.label, hours: a.hours });
+  }
+
+  // Active pitch (SwayPitch enum; "Invalid" = none).
+  const sway = str(target["SwayPitch"]);
+  if (sway && !/^invalid/i.test(sway)) {
+    actions.push({ key: "pitch", label: `${sway} Pitch`, hours: /hard/i.test(sway) ? 40 : 20 });
+  }
+
+  return { allocatedHours: actions.reduce((s, a) => s + a.hours, 0), actions };
+}
+
+/** The user's standing among a prospect's interested schools: how many schools
+ *  sit ahead of the user (rank 1 = leading) out of `size` total (rivals + you). */
+export function schoolRank(you: number, rivalInfluences: number[]): { rank: number; size: number } {
+  const ahead = rivalInfluences.filter((inf) => inf > you).length;
+  return { rank: ahead + 1, size: rivalInfluences.length + 1 };
+}
+
+/** Week-over-week influence trend on a target — the momentum the hours plan tilts
+ *  toward (gaining) or away from (sliding). */
+export function momentumOf(you: number, lastWeek: number): Momentum {
+  if (you > lastWeek) return "up";
+  if (you < lastWeek) return "down";
+  return "flat";
+}
 
 export interface RecruitView {
   name: string;
@@ -31,9 +236,85 @@ export interface RecruitView {
   reason: string;
   factors: { talent: number; need: number; commit: number; dev: number }; // 0..100 for display
   influence: { you: number; topRival: number; topRivalName: string };
-  hoursSpent: number; // recruiting hours assigned to this target (in-season)
+  rank: number; // the user's position among the prospect's schools (1 = leading; 0 = unknown)
+  rankSize: number; // schools in the race (rivals + you); 0 = unknown
+  momentum: Momentum; // week-over-week influence trend (gaining / sliding / flat)
+  allocatedHours: number; // hours ALREADY committed to this prospect (sum of active actions)
+  actions: RecruitAction[]; // the discrete actions currently on this prospect
+  hoursSpent: number; // ProspectHoursSpentCurrent (in-week processed; ~0 pre-advance)
   scholarship: string; // ScholarshipStatus (None / Offered / Committed…)
   favorite: boolean;
+  nil: TargetNil; // per-target NIL posture (inert until the offer window opens)
+  suggestedNil: NilSuggestion; // the engine's recommended offer this cycle
+  stage: FunnelStage; // normalized commitment funnel stage
+  stageLabel: string; // display label ("" when unknown)
+  flip: FlipGuidance; // late-cycle lock/protect/contest guidance
+}
+
+/** The engine's suggested NIL offer for a board target. */
+export type NilTag = "ask" | "push" | "hold" | "none";
+export interface NilSuggestion {
+  amount: number; // suggested offer in Dynasty Points (0 when hold/none)
+  pct: number; // offer as % of expectation (0 when hold/none)
+  tag: NilTag; // ask = at expectation, push = above, hold = budget can't cover, none = no expectation
+}
+export interface BoardNilPlan {
+  suggestions: NilSuggestion[]; // aligned to the input recruits order
+  total: number; // Dynasty Points the suggestions commit
+  funded: number; // how many recruits got an offer
+  budget: number; // the recruit-NIL budget it worked within
+}
+
+/** The base offer a recruit warrants before budget: their expectation, pushed
+ *  above only when high priority AND not yet winning. */
+function desiredOffer(r: RecruitView): NilSuggestion {
+  const exp = r.nil.expectation;
+  if (exp <= 0) return { amount: 0, pct: 0, tag: "none" };
+  let pct = 100;
+  if (r.winPct < NIL_WINNING) {
+    const priBoost = clamp01((r.priority - NIL_PRI_LO) / (NIL_PRI_HI - NIL_PRI_LO));
+    const contest = clamp01((NIL_WINNING - r.winPct) / NIL_WINNING);
+    const push = NIL_PUSH_MAX * priBoost * contest;
+    if (push >= NIL_PUSH_MIN) pct = Math.round(100 + push * 100); // else not worth a floor raise
+  }
+  // Respect the floor: never recommend below what you've already committed. A drop
+  // below a promised offer is a live influence penalty and follows him onto the
+  // roster, so the suggestion holds at max(desired, current offer).
+  const desired = Math.round((exp * pct) / 100);
+  const amount = Math.max(desired, Math.max(0, r.nil.offer));
+  return { amount, pct: Math.round((amount / exp) * 100), tag: amount > exp ? "push" : "ask" };
+}
+
+/**
+ * Suggest a NIL offer for each board target: fund each at (or, for a
+ * high-priority contested target, above) their expectation, spending in
+ * priority order until the recruit-NIL budget is gone. Targets the budget
+ * can't reach are "hold"; targets with no known expectation are "none".
+ * Returns suggestions aligned to the input order plus the committed total.
+ */
+export function suggestBoardNil(recruits: RecruitView[], budget: number): BoardNilPlan {
+  const cap = Math.max(0, budget);
+  const desired = recruits.map(desiredOffer);
+  const order = recruits.map((_, i) => i).sort((a, b) => recruits[b].priority - recruits[a].priority);
+  const suggestions: NilSuggestion[] = recruits.map(() => ({ amount: 0, pct: 0, tag: "hold" }));
+
+  let remaining = cap;
+  let total = 0;
+  let funded = 0;
+  for (const i of order) {
+    const d = desired[i];
+    if (d.tag === "none") {
+      suggestions[i] = d;
+      continue;
+    }
+    if (d.amount <= remaining) {
+      suggestions[i] = d;
+      remaining -= d.amount;
+      total += d.amount;
+      funded += 1;
+    } // else leave as the default "hold"
+  }
+  return { suggestions, total, funded, budget: cap };
 }
 
 export interface RecruitingBoard {
@@ -176,8 +457,10 @@ export function analyzeRecruiting(provider: RecordProvider, groups: GroupSignal[
     // The user's influence is authoritative on the board target; the leading
     // rival comes from the recruit's top-school records.
     const you = num(target["ProspectInfluenceTotal"]);
+    const youLastWeek = num(target["ProspectInfluenceTotalLastWeek"]);
     let topRival = 0;
     let topRivalName = "";
+    const rivalInfluences: number[] = [];
     const arr = provider.refRecord(rec["TopSchoolsList"]);
     if (arr) {
       for (const slot of ARRAY_SLOTS) {
@@ -186,20 +469,34 @@ export function analyzeRecruiting(provider: RecordProvider, groups: GroupSignal[
         const tid = num(school["TeamId"]);
         if (tid === userTeamIndex) continue;
         const inf = num(school["TeamInfluence"]);
+        rivalInfluences.push(inf);
         if (inf > topRival) {
           topRival = inf;
           topRivalName = nameByIndex.get(tid) ?? "";
         }
       }
     }
+    // The user's rank among the prospect's schools + week-over-week momentum: the
+    // "how's this race going" signal the hours plan weights toward.
+    const { rank, size: rankSize } = schoolRank(you, rivalInfluences);
+    const momentum = momentumOf(you, youLastWeek);
+    // The discrete actions already committed to this prospect (visits, influence
+    // actions, pitch) + their total hours — the real "allocated" figure.
+    const { allocatedHours, actions } = readRecruitActions(provider, target);
 
     const stars = parseStars(player["ProspectStarRating"]);
     const dev = str(player["TraitDevelopment"]);
     const overall = num(player["OverallRating"]);
+    const stage = parseRecruitStage(rec["RecruitStage"]);
     const g = need[group] ?? { need: 0.5, status: "Adequate" as Status };
 
     const talent = talentFactor(stars, overall);
-    const commit = clamp01(you / (you + topRival || you || 1));
+    // Win-share of the user's influence vs the leading rival. When neither side
+    // has any influence yet (a brand-new, uncontested board target), the race is
+    // undetermined — default to a neutral 0.5, not 0 (which would mislabel a fresh
+    // target as "Drop" and over-size its NIL push).
+    const contest = you + topRival;
+    const commit = clamp01(contest > 0 ? you / contest : 0.5);
     const devV = DEV_VALUE[dev] ?? 0.4;
 
     const score = weightedGeomean([
@@ -232,9 +529,23 @@ export function analyzeRecruiting(provider: RecordProvider, groups: GroupSignal[
         dev: Math.round(devV * 100),
       },
       influence: { you, topRival, topRivalName },
+      rank,
+      rankSize,
+      momentum,
+      allocatedHours,
+      actions,
       hoursSpent: num(target["ProspectHoursSpentCurrent"]),
       scholarship: str(target["ScholarshipStatus"]),
       favorite: Boolean(target["IsFavorite"]),
+      nil: assessTargetNil(
+        num(target["NILExpectation"]),
+        num(target["OriginalNILExpectation"]),
+        num(target["CurrentNILOffer"]),
+      ),
+      suggestedNil: { amount: 0, pct: 0, tag: "none" }, // filled in by suggestBoardNil once the budget is known
+      stage,
+      stageLabel: funnelStageLabel(stage),
+      flip: flipGuidance(stage, you >= topRival),
     });
   }
 

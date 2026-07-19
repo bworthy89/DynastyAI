@@ -32,7 +32,8 @@ export function jsonFolderProvider(folder: string): RecordProvider {
       const file = fileByTableId.get(tableId);
       if (file) {
         const data = JSON.parse(fs.readFileSync(file, "utf8"));
-        for (const r of data.records as Row[]) if (r._isEmpty === false) m.set(r._row, r);
+        const records = Array.isArray(data.records) ? (data.records as Row[]) : [];
+        for (const r of records) if (r._isEmpty === false) m.set(r._row, r);
       }
       rowMaps.set(tableId, m);
     }

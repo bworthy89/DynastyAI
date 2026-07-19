@@ -9,6 +9,7 @@ export interface BlueprintLine {
   key: LineKey;
   label: string;
   pct: number; // integer; lines sum to 100
+  points: number; // exact Dynasty Points for this line; lines sum to `remaining`
   score: number; // raw 0..100 value score
   reason: string;
 }
@@ -19,7 +20,20 @@ export interface Blueprint {
   spent: number;
   lines: BlueprintLine[]; // sorted by pct desc
   topLineKey: LineKey; // biggest marginal gain (highest raw score)
+  allocationCall: string; // concrete "put X into Y" statement (LLM may re-voice it)
   note: string;
+}
+
+/** Split `remaining` into per-line point amounts from the whole-% split, using
+ *  largest-remainder rounding so the parts sum to `remaining` exactly. */
+export function allocatePoints(pcts: number[], remaining: number): number[] {
+  const rem = Math.max(0, Math.round(remaining));
+  const raw = pcts.map((p) => (p / 100) * rem);
+  const out = raw.map((r) => Math.floor(r));
+  let leftover = rem - out.reduce((s, f) => s + f, 0);
+  const byFrac = raw.map((r, i) => ({ i, frac: r - Math.floor(r) })).sort((a, b) => b.frac - a.frac);
+  for (let k = 0; leftover > 0 && k < byFrac.length; k++, leftover--) out[byFrac[k].i] += 1;
+  return out;
 }
 
 /** A group is "in need" if it's thin/critical now or projected there within two years. */
@@ -88,17 +102,26 @@ export function computeBlueprint(
   const pcts = normalize(scores);
 
   const lines: BlueprintLine[] = (Object.keys(scores) as LineKey[])
-    .map((key) => ({ key, label: LABELS[key], pct: pcts[key], score: Math.round(scores[key]), reason: reasons[key] }))
+    .map((key) => ({ key, label: LABELS[key], pct: pcts[key], points: 0, score: Math.round(scores[key]), reason: reasons[key] }))
     .sort((a, b) => b.pct - a.pct || b.score - a.score);
 
-  const topLineKey = (Object.keys(scores) as LineKey[]).reduce((a, b) => (scores[a] >= scores[b] ? a : b));
+  // Exact point amounts that sum to the remaining budget.
+  const pts = allocatePoints(lines.map((l) => l.pct), resources.remaining);
+  lines.forEach((l, i) => (l.points = pts[i]));
 
+  const topLineKey = (Object.keys(scores) as LineKey[]).reduce((a, b) => (scores[a] >= scores[b] ? a : b));
+  const topLabel = LABELS[topLineKey];
+
+  // Clamp for display so the header can't read a negative "budget to deploy" while
+  // allocatePoints (which floors at 0) shows every line at 0 — keep them consistent.
+  const remaining = Math.max(0, resources.remaining);
   return {
     budget: resources.budget,
-    remaining: resources.remaining,
-    spent: resources.budget - resources.remaining,
+    remaining,
+    spent: resources.budget - remaining,
     lines,
     topLineKey,
+    allocationCall: `Allocate ${lines.map((l) => `${l.points.toLocaleString()} to ${l.label}`).join(", ")} — lead with ${topLabel}, your biggest marginal gain.`,
     note: "A reasoned starting point — EA hasn't published exact point costs, so treat the split as guidance, not a formula.",
   };
 }

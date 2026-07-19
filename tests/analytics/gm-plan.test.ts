@@ -49,8 +49,8 @@ const board: RecruitingBoard = {
   hoursTotal: 700,
   hoursAssigned: 0,
   recruits: [
-    { name: "Oscar Petty", position: "HB", stars: 4, overall: 82, homeState: "GA", pipeline: "", nationalRank: 30, positionRank: 3, priority: 75, winPct: 47, needStatus: "Critical", recommendation: "Go all-in", reason: "", factors: { talent: 80, need: 100, commit: 47, dev: 90 }, influence: { you: 59, topRival: 67, topRivalName: "Auburn" }, hoursSpent: 0, scholarship: "None", favorite: false },
-    { name: "Shaq Blade", position: "CB", stars: 4, overall: 80, homeState: "FL", pipeline: "", nationalRank: 55, positionRank: 6, priority: 46, winPct: 50, needStatus: "Good", recommendation: "Reduce", reason: "", factors: { talent: 78, need: 60, commit: 50, dev: 80 }, influence: { you: 57, topRival: 57, topRivalName: "Kentucky" }, hoursSpent: 0, scholarship: "None", favorite: false },
+    { name: "Oscar Petty", position: "HB", stars: 4, overall: 82, homeState: "GA", pipeline: "", nationalRank: 30, positionRank: 3, priority: 75, winPct: 47, needStatus: "Critical", recommendation: "Go all-in", reason: "", factors: { talent: 80, need: 100, commit: 47, dev: 90 }, influence: { you: 59, topRival: 67, topRivalName: "Auburn" }, rank: 2, rankSize: 5, momentum: "flat", allocatedHours: 0, actions: [], hoursSpent: 0, scholarship: "None", favorite: false, nil: { expectation: 0, offer: 0, offerPct: 0, status: "none", floorRaised: false }, suggestedNil: { amount: 0, pct: 0, tag: "none" }, stage: "top10", stageLabel: "Top 10", flip: { locked: false, note: "" } },
+    { name: "Shaq Blade", position: "CB", stars: 4, overall: 80, homeState: "FL", pipeline: "", nationalRank: 55, positionRank: 6, priority: 46, winPct: 50, needStatus: "Good", recommendation: "Reduce", reason: "", factors: { talent: 78, need: 60, commit: 50, dev: 80 }, influence: { you: 57, topRival: 57, topRivalName: "Kentucky" }, rank: 1, rankSize: 4, momentum: "flat", allocatedHours: 0, actions: [], hoursSpent: 0, scholarship: "None", favorite: false, nil: { expectation: 0, offer: 0, offerPct: 0, status: "none", floorRaised: false }, suggestedNil: { amount: 0, pct: 0, tag: "none" }, stage: "top10", stageLabel: "Top 10", flip: { locked: false, note: "" } },
   ],
 };
 
@@ -85,10 +85,20 @@ describe("buildGmPlan", () => {
     expect(p.recruitingClass.transfers.some((s) => s.group === "Quarterback")).toBe(false); // QB Elite
   });
 
-  it("distributes recruiting hours to sum to the weekly budget, top target first", () => {
-    const sum = p.hours.allocations.reduce((s, a) => s + a.hours, 0);
-    expect(sum).toBe(700);
-    expect(p.hours.allocations[0].name).toBe("Oscar Petty"); // highest priority gets the most
-    expect(p.hours.allocations[0].hours).toBeGreaterThan(p.hours.allocations[1].hours);
+  it("recommends a discrete action per live target and reports the totals", () => {
+    expect(p.hours.cap).toBe(50);
+    const oscar = p.hours.allocations.find((a) => a.name === "Oscar Petty")!;
+    expect(oscar.locked).toBe(false);
+    expect(oscar.recommendLabel).not.toBe(""); // a named action, not a number
+    expect([5, 10, 20, 25, 40, 50]).toContain(oscar.recommendHours);
+    expect(p.hours.recommendTotal).toBe(p.hours.allocations.reduce((s, a) => s + a.recommendHours, 0));
+  });
+
+  it("carries each recruit's rank, momentum, and committed hours onto the hours row", () => {
+    const oscar = p.hours.allocations.find((a) => a.name === "Oscar Petty")!;
+    expect(oscar.rank).toBe(2);
+    expect(oscar.rankSize).toBe(5);
+    expect(oscar.trend).toBe("flat");
+    expect(oscar.allocated).toBe(0); // fixture has no active actions
   });
 });

@@ -8,7 +8,7 @@ export function rosterForTeam(playerRows: Row[], teamIndex: number): Player[] {
       row: r._row,
       firstName: String(r.FirstName ?? ""),
       lastName: String(r.LastName ?? ""),
-      position: String(r.Position),
+      position: String(r.Position ?? ""),
       overall: Number(r.OverallRating),
       schoolYear: r.SchoolYear as Player["schoolYear"],
       redshirt: r.RedshirtStatus as Player["redshirt"],

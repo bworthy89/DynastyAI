@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { analyzeRecruiting } from "../../src/analytics/recruiting.js";
+import { analyzeRecruiting, readRecruitActions } from "../../src/analytics/recruiting.js";
 import type { RecordProvider } from "../../src/parser/source.js";
 import type { Row } from "../../src/parser/load-table.js";
 import type { GroupKey, Status } from "../../src/analytics/config.js";
@@ -72,11 +72,61 @@ describe("analyzeRecruiting", () => {
     expect(board.recruits[0].priority).toBeGreaterThan(board.recruits[1].priority);
   });
 
+  it("defaults win% to a neutral 50 for an uncontested prospect (no influence either side)", () => {
+    const targets: Row[] = [
+      { _row: 0, _isEmpty: false, Recruit: "r1", ProspectInfluenceTotal: 0 },
+    ];
+    const refs: Record<string, Row> = {
+      r1: { _row: 1, _isEmpty: false, Player: "p1", NationalRank: 50 },
+      p1: { _row: 2, _isEmpty: false, Position: "CB", FirstName: "Fresh", LastName: "Target", OverallRating: 82, ProspectStarRating: "FIVE_STAR", TraitDevelopment: "College_Star" },
+    };
+    const board = analyzeRecruiting(mockProvider(targets, refs), groups());
+    expect(board.recruits[0].winPct).toBe(50); // undetermined race, not 0
+  });
+
   it("returns an empty board (with the hours budget) when no targets are set", () => {
     const board = analyzeRecruiting(mockProvider([], {}), groups());
     expect(board.onBoard).toBe(0);
     expect(board.hoursTotal).toBe(700);
     expect(board.recruits).toEqual([]);
+  });
+
+  it("charges a one-time 5h for a scholarship offer (an OFFERSCHOLARSHIP feedback entry, 0 HoursSpent)", () => {
+    // A scholarship-offer feedback entry: RecruitingActionType OFFERSCHOLARSHIP, HoursSpent 0.
+    // The game bills 5h once when you offer; it lives only in this cycle's feedback, so it
+    // drops off next week (no carryover). The entry ref must be a 32-bit non-null binary string.
+    const ENTRY = "00000000000000000000000000000001";
+    const target: Row = { _row: 0, _isEmpty: false, RecruitingFeedback: "fb" };
+    const refs: Record<string, Row> = {
+      fb: { _row: 1, _isEmpty: false, RecruitingActionFeedbackEntry0: ENTRY },
+      [ENTRY]: { _row: 2, _isEmpty: false, RecruitingActionType: "OFFERSCHOLARSHIP", HoursSpent: 0 },
+    };
+    const provider: RecordProvider = {
+      records: () => [],
+      refRecord: (ref) => (typeof ref === "string" ? refs[ref] ?? null : null),
+    };
+
+    const { allocatedHours, actions } = readRecruitActions(provider, target);
+    expect(allocatedHours).toBe(5);
+    expect(actions.map((a) => a.label)).toContain("Scholarship");
+  });
+
+  it("does not double-charge the scholarship when the offer entry appears in both feedback arrays", () => {
+    const ENTRY_A = "00000000000000000000000000000001";
+    const ENTRY_B = "00000000000000000000000000000010";
+    const target: Row = { _row: 0, _isEmpty: false, RecruitingFeedback: "fbA", ImmediateRecruitingFeedback: "fbB" };
+    const refs: Record<string, Row> = {
+      fbA: { _row: 1, _isEmpty: false, RecruitingActionFeedbackEntry0: ENTRY_A },
+      fbB: { _row: 2, _isEmpty: false, RecruitingActionFeedbackEntry0: ENTRY_B },
+      [ENTRY_A]: { _row: 3, _isEmpty: false, RecruitingActionType: "OFFERSCHOLARSHIP", HoursSpent: 0 },
+      [ENTRY_B]: { _row: 4, _isEmpty: false, RecruitingActionType: "OFFERSCHOLARSHIP", HoursSpent: 0 },
+    };
+    const provider: RecordProvider = {
+      records: () => [],
+      refRecord: (ref) => (typeof ref === "string" ? refs[ref] ?? null : null),
+    };
+
+    expect(readRecruitActions(provider, target).allocatedHours).toBe(5);
   });
 
   it("returns a fully empty board when the recruiting tables are absent", () => {

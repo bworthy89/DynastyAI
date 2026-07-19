@@ -51,6 +51,47 @@ export function classifyStage(stage: string): StageKey {
 /** Statuses that mean a group needs help now (transfer) or later (HS recruit). */
 export const IMMEDIATE_NEED = new Set(["Critical", "Thin"]);
 
-/** Hours weighting: priority carries the load, winnability tilts it toward races
- *  you can actually win. */
-export const HOURS_WINNABILITY_FLOOR = 0.4;
+/** A team OVR at/above this counts as "nationally strong" for the NIL phase even
+ *  if unranked — so "Contender" needs a strong roster AND real national standing
+ *  (a deep G5 roster reads "Ascending", not a national contender). */
+export const NIL_CONTENDER_OVR = 84;
+
+/** Every cycle you hit the portal — size the class to needs + attrition, but
+ *  never below the floor (you always reload) or above the cap (roster limits). */
+export const TRANSFER_FLOOR = 2;
+export const TRANSFER_CAP = 5;
+
+// ── Recruiting-hours economy (CFB27 in-game rules) ───────────────────────────
+// A team's weekly hour pool is set by prestige, but you can pour at most a fixed
+// number of hours into any ONE prospect per week. So the GM fills the highest-
+// value targets to the cap first (winner-take-all), reserves a few off-cap
+// hours for visits on the top winnable targets, and surfaces the rest as
+// unspendable rather than pretending it can dump 200 hours on a single recruit.
+
+/** Max hours one prospect can absorb in a week (70 with "Always Be Crootin'",
+ *  ~85 at Tier-3 Recruiter — bump this constant if the coach carries it). */
+export const HOURS_PER_PROSPECT_CAP = 50;
+
+// ── Planned, NOT YET WIRED ──────────────────────────────────────────────────
+// The constants below describe a visit-scheduling mechanic and an even/weighted
+// hours blend that the current allocateHours / recommendAction do NOT consume.
+// Changing them has no effect today — they are kept as the spec for that work.
+
+/** How the hours split blends an EVEN spread with a race-weighted tilt. 0 = pure
+ *  even (every contestable target gets the same), 1 = pure weighted (priority ×
+ *  competitiveness × momentum). 0.5 spreads across the board but favors the
+ *  winnable, gaining races — the "evenly distribute, but mind the race" balance. */
+export const HOURS_EVEN_BLEND = 0.5;
+
+/** Scheduling a visit costs this from the team pool but is OFF the per-prospect
+ *  cap (a maxed recruit can still be visited). */
+export const VISIT_COST = 40;
+
+/** Cap on how many visits the plan reserves in a week (home/bye-week limited). */
+export const MAX_VISITS = 3;
+
+/** A prospect must clear these bars to be worth a reserved visit: high enough
+ *  priority to be a real target, winnable enough that a visit can move him.
+ *  Mirror the War Room's "high priority" / "contested" bands. */
+export const VISIT_PRIORITY_FLOOR = 62;
+export const VISIT_WIN_FLOOR = 35;

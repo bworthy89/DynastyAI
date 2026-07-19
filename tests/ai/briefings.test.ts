@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
-import type Anthropic from "@anthropic-ai/sdk";
+import type { LlmClient } from "../../src/ai/llm.js";
 import { analyzeRoster } from "../../src/analytics/engine.js";
 import { buildFacts, type GroupFacts } from "../../src/ai/facts.js";
 import { deterministicBriefing } from "../../src/ai/deterministic.js";
 import { passesGuardrail, inventedNumbers } from "../../src/ai/guardrail.js";
 import { BriefingService } from "../../src/ai/service.js";
-import { ClaudeProseProvider } from "../../src/ai/claude.js";
+import { LlmProseProvider } from "../../src/ai/prose-provider.js";
 import type { ProseProvider } from "../../src/ai/types.js";
 
 const FIXTURE = "tests/fixtures/save-export";
@@ -97,17 +97,15 @@ describe("BriefingService", () => {
   });
 });
 
-describe("ClaudeProseProvider", () => {
-  it("sends facts and parses the structured JSON reply (mock client)", async () => {
-    const create = vi.fn(async (params: { model: string }) => {
-      void params;
-      return { content: [{ type: "text", text: JSON.stringify({ RB: "Elite backfield.", WR: "Loaded." }) }] };
-    });
-    const fakeClient = { messages: { create } } as unknown as Anthropic;
-    const provider = new ClaudeProseProvider(fakeClient);
+describe("LlmProseProvider", () => {
+  it("sends facts through the LlmClient and returns the parsed reply (mock client)", async () => {
+    const complete = vi.fn(async (_req: { schemaName: string }) => ({ RB: "Elite backfield.", WR: "Loaded." }));
+    const fakeClient = { complete } as unknown as LlmClient;
+    const provider = new LlmProseProvider(fakeClient);
     const out = await provider.generate([mkFacts({ group: "RB" }), mkFacts({ group: "WR" })]);
     expect(out).toEqual({ RB: "Elite backfield.", WR: "Loaded." });
-    expect(create).toHaveBeenCalledOnce();
-    expect(create.mock.calls[0][0].model).toBe("claude-opus-4-8");
+    expect(complete).toHaveBeenCalledOnce();
+    // The request carries the strict-schema name and the facts as the user message.
+    expect(complete.mock.calls[0][0]).toMatchObject({ schemaName: "scouting_prose" });
   });
 });

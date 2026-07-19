@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type Anthropic from "@anthropic-ai/sdk";
+import type { LlmClient } from "../../src/ai/llm.js";
 import { applyRecruitingAdvice } from "../../src/ai/recruiting-advisor.js";
 import type { RecruitView } from "../../src/analytics/recruiting.js";
 
@@ -19,9 +19,19 @@ const mkRecruit = (over: Partial<RecruitView> = {}): RecruitView => ({
   reason: "Deterministic reason.",
   factors: { talent: 80, need: 100, commit: 58, dev: 100 },
   influence: { you: 70, topRival: 50, topRivalName: "Georgia" },
+  rank: 1,
+  rankSize: 5,
+  momentum: "flat",
+  allocatedHours: 0,
+  actions: [],
   hoursSpent: 0,
   scholarship: "None",
   favorite: false,
+  nil: { expectation: 0, offer: 0, offerPct: 0, status: "none", floorRaised: false },
+  suggestedNil: { amount: 0, pct: 0, tag: "none" },
+  stage: "top10",
+  stageLabel: "Top 10",
+  flip: { locked: false, note: "" },
   ...over,
 });
 
@@ -29,11 +39,9 @@ const groups = [
   { group: "CB", name: "Cornerback", windows: { now: "Critical", plusTwo: "Critical" }, graduating: 2, count: 6 },
 ];
 
-// A mock Anthropic client that returns a canned structured-output JSON.
-const mockClient = (decisions: unknown): Anthropic =>
-  ({
-    messages: { create: async () => ({ content: [{ type: "text", text: JSON.stringify(decisions) }] }) },
-  }) as unknown as Anthropic;
+// A mock LlmClient that returns a canned structured-output object.
+const mockClient = (decisions: Record<string, unknown>): LlmClient =>
+  ({ complete: async () => decisions }) as LlmClient;
 
 describe("applyRecruitingAdvice", () => {
   it("keeps the deterministic call when no client is given", async () => {
@@ -70,7 +78,7 @@ describe("applyRecruitingAdvice", () => {
 
   it("falls back cleanly when the API call throws", async () => {
     const recruits = [mkRecruit()];
-    const boom = { messages: { create: async () => { throw new Error("no network"); } } } as unknown as Anthropic;
+    const boom = { complete: async () => { throw new Error("no network"); } } as LlmClient;
     const out = await applyRecruitingAdvice(recruits, groups, boom);
     expect(out.usingLlm).toBe(false);
     expect(out.recruits[0].recommendation).toBe("Go all-in");

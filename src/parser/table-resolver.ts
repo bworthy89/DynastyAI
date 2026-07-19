@@ -2,7 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 
 export interface TableLocation { file: string; tableId: number; uniqueId: number; name: string; }
-export interface TableIndex { byUniqueId(uniqueId: number): TableLocation; all(): TableLocation[]; }
+export interface TableIndex {
+  /** Location for this uniqueId, or throws if the table isn't in the export. */
+  byUniqueId(uniqueId: number): TableLocation;
+  /** Location for this uniqueId, or undefined if the table isn't present (optional/absent table). */
+  tryByUniqueId(uniqueId: number): TableLocation | undefined;
+  all(): TableLocation[];
+}
 
 function readHeaderSlice(file: string): string {
   const fd = fs.openSync(file, "r");
@@ -30,6 +36,7 @@ export function buildTableIndex(dir: string): TableIndex {
       if (!loc) throw new Error(`No table with uniqueId ${uniqueId} in ${dir}`);
       return loc;
     },
+    tryByUniqueId: (uniqueId) => map.get(uniqueId),
     all: () => all,
   };
 }
