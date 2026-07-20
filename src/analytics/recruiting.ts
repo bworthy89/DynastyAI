@@ -2,6 +2,7 @@ import type { RecordProvider } from "../parser/source.js";
 import type { Row } from "../parser/load-table.js";
 import { findUserTeam, findUserTeamRow } from "../domain/normalize-team.js";
 import { POSITION_TO_GROUP, type GroupKey, type Status } from "./config.js";
+import { ACTION_TYPE_ALIASES, ACTION_LABELS } from "./recruiting-actions-config.js";
 import {
   FACTOR_WEIGHTS,
   FACTOR_FLOOR,
@@ -195,7 +196,11 @@ export function readRecruitActions(provider: RecordProvider, target: Row): { all
     const logged = num(e["HoursSpent"]);
     if (logged <= 0) continue; // scouting and other 0-hour feedback — not an allocation
     const isVisit = /visit/i.test(type);
-    const label = isVisit ? "Visit" : type.replace(/([a-z])([A-Z])/g, "$1 $2");
+    // The save's RecruitingActionType is a Madden-lineage internal name
+    // (GenericHoursAction_First, ContactHighSchoolCoaches, …). Resolve it to a clean
+    // label via the config alias map; fall back to a spaced-out enum name if unknown.
+    const aliasKey = ACTION_TYPE_ALIASES[type.toLowerCase()];
+    const label = aliasKey ? ACTION_LABELS[aliasKey] : type.replace(/([a-z])([A-Z])/g, "$1 $2");
     // A visit's cost is PROXIMITY-based (the logged HoursSpent is the real cost —
     // e.g. 15h for a close recruit, more when far). Visits are OFF the per-prospect
     // cap (they draw on the team pool and return weekly), so show the real cost but

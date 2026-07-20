@@ -129,6 +129,24 @@ describe("analyzeRecruiting", () => {
     expect(readRecruitActions(provider, target).allocatedHours).toBe(5);
   });
 
+  it("gives a known feedback action-type a clean label, not the raw enum name", () => {
+    // GenericHoursAction_First is the save's internal name for Social Media (5h).
+    const ENTRY = "00000000000000000000000000000001";
+    const target: Row = { _row: 0, _isEmpty: false, RecruitingFeedback: "fb" };
+    const refs: Record<string, Row> = {
+      fb: { _row: 1, _isEmpty: false, RecruitingActionFeedbackEntry0: ENTRY },
+      [ENTRY]: { _row: 2, _isEmpty: false, RecruitingActionType: "GenericHoursAction_First", HoursSpent: 5 },
+    };
+    const provider: RecordProvider = {
+      records: () => [],
+      refRecord: (ref) => (typeof ref === "string" ? refs[ref] ?? null : null),
+    };
+
+    const labels = readRecruitActions(provider, target).actions.map((a) => a.label);
+    expect(labels).toContain("Social Media");
+    expect(labels).not.toContain("Generic Hours Action_First");
+  });
+
   it("returns a fully empty board when the recruiting tables are absent", () => {
     const provider: RecordProvider = {
       records: (uid) => {

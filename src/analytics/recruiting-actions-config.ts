@@ -60,6 +60,23 @@ export const ACTIONS: Record<RecruitAction, ActionSpec> = {
   visit: { hours: 10, bucket: "returned", gate: "top5", offCap: true, confidence: "low", source: "ClutchPoints ~10h off-cap; live entry logs VisitRecruitsSchool=50h — reconciler settles" },
 };
 
+/** Human-readable action names for the UI + journal, keyed by action. The save's
+ *  RecruitingActionType strings carry Madden-lineage internal names
+ *  (GenericHoursAction_First, ContactHighSchoolCoaches, …); resolve those to a key
+ *  via ACTION_TYPE_ALIASES, then to a clean label here. */
+export const ACTION_LABELS: Record<RecruitAction, string> = {
+  scout: "Scout",
+  offer: "Scholarship",
+  socialMedia: "Social Media",
+  dm: "DM the Player",
+  friendsFamily: "Friends & Family",
+  softSell: "Soft Sell",
+  hardSell: "Hard Sell",
+  sway: "Sway",
+  sendTheHouse: "Send the House",
+  visit: "Visit",
+};
+
 /** Per-prospect weekly hour cap (binds the sticky bucket; visits are off-cap).
  *  70 with the Always Be Crootin' ability, which supersedes the scholarship bump. */
 export const PROSPECT_CAP = { base: 50, withScholarship: 55, alwaysBeCrootin: 70 } as const;
