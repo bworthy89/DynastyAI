@@ -66,7 +66,7 @@ export interface LanServer {
 export interface LanServerOptions {
   apiPort: number;
   code: string;
-  analyze: () => Promise<AnalyzeResult>; // rejects if no save is loaded on the PC
+  analyze: (fresh: boolean) => Promise<AnalyzeResult>; // fresh = re-read the save; rejects if no save is loaded on the PC
 }
 
 /** CORS headers for this request — Allow-Origin is only set for a LAN origin. */
@@ -131,8 +131,9 @@ export function startLanServer(opts: LanServerOptions): Promise<LanServer> {
         send(200, { ok: true });
         return;
       }
+      const fresh = url.searchParams.get("fresh") === "1"; // force a re-read + re-analysis
       opts
-        .analyze()
+        .analyze(fresh)
         .then((data) => send(200, data))
         .catch((e) => send(503, { error: e instanceof Error ? e.message : "No save loaded on the PC yet." }));
       return;

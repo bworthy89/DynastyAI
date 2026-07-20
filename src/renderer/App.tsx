@@ -78,14 +78,14 @@ function LanApp(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const reqId = useRef(0); // guards against a stale connect landing after the user resets
 
-  async function connect(c: string): Promise<void> {
+  async function connect(c: string, fresh = false): Promise<void> {
     const trimmed = c.trim().toUpperCase();
     if (!trimmed) return;
     const id = ++reqId.current;
     setLoading(true);
     setError(null);
     try {
-      const d = await fetchAnalysis(trimmed);
+      const d = await fetchAnalysis(trimmed, fresh);
       if (id !== reqId.current) return; // superseded by a newer connect / reset
       setData(d);
       setCode(trimmed);
@@ -124,7 +124,7 @@ function LanApp(): React.JSX.Element {
             setData(null);
             setCode("");
           }}
-          onRefresh={() => connect(code)}
+          onRefresh={() => connect(code, true)}
           refreshing={loading}
           refreshError={error}
         />

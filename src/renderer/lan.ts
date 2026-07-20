@@ -18,9 +18,11 @@ function apiBase(): string {
   return `${window.location.protocol}//${window.location.hostname}:${LAN_API_PORT}/api`;
 }
 
-/** Fetch the current save's analysis from the PC over the LAN. */
-export async function fetchAnalysis(code: string): Promise<AnalyzeResult> {
-  const res = await fetch(`${apiBase()}/analyze`, { headers: { "x-access-code": code } });
+/** Fetch the current save's analysis from the PC over the LAN. By default this
+ *  returns the desktop's cached result (instant); pass `fresh` to make the PC
+ *  re-read the save file and re-run the analysis (after you sim or play a week). */
+export async function fetchAnalysis(code: string, fresh = false): Promise<AnalyzeResult> {
+  const res = await fetch(`${apiBase()}/analyze${fresh ? "?fresh=1" : ""}`, { headers: { "x-access-code": code } });
   if (res.status === 401) throw new Error("Wrong access code — check the code on your PC.");
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string };

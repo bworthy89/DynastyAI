@@ -57,12 +57,14 @@ async function runAndCache(provider: RecordProvider, onProgress?: (step: Analyze
   return lastResult;
 }
 
-/** The LAN server's data source: serve the desktop's LAST computed result (cached),
- *  so a phone / second PC gets an INSTANT response instead of re-parsing the save and
- *  re-running every LLM advisor on each request (which had no progress feedback, so
- *  it just hung). It also keeps the phone in sync with what the desktop is showing.
- *  Recompute only as a fallback: a save is open but nothing has been cached yet. */
-async function lanAnalyze(): Promise<AnalyzeResult> {
+/** The LAN server's data source. By default it serves the desktop's LAST computed
+ *  result (cached), so a phone / second PC gets an INSTANT response instead of
+ *  re-parsing the save and re-running every LLM advisor on each request (which had no
+ *  progress feedback, so it just hung) — and it stays in sync with what the desktop
+ *  shows. `fresh` (the phone's Refresh button) forces a re-read + re-analysis of the
+ *  open save; a JSON-folder source isn't re-readable here, so it falls back to cache. */
+async function lanAnalyze(fresh: boolean): Promise<AnalyzeResult> {
+  if (fresh && currentSavePath) return runAndCache(await franchiseSaveProvider(currentSavePath));
   if (lastResult) return lastResult;
   if (!currentSavePath) throw new Error("Open a dynasty save on the PC first, then refresh here.");
   return runAndCache(await franchiseSaveProvider(currentSavePath));
