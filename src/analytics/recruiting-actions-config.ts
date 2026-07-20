@@ -10,8 +10,11 @@
 // gm-plan.ts ACTION_LADDER, recruiting.ts INFLUENCE_ACTIONS) migrate onto it in
 // their own build steps — left untouched here so nothing breaks mid-migration.
 
-/** The discrete recruiting actions hours are spent on. `Contact HS Coaches` is
- *  intentionally absent — user-confirmed it does not exist in CFB27. */
+/** The discrete recruiting actions hours are spent on. CFB27's UI influence band is
+ *  Social Media(5h) / DM the Player(10h) / Friends & Family(25h) / Send the House(50h).
+ *  `dm` is stored under the Madden-lineage enum/field name `ContactHighSchoolCoaches`
+ *  (value 6) — the old HS-coaches slot repurposed; there is no standalone Contact-HS-
+ *  Coaches action in CFB27. */
 export type RecruitAction =
   | "scout"
   | "offer"
@@ -48,7 +51,7 @@ export const ACTIONS: Record<RecruitAction, ActionSpec> = {
   scout: { hours: 10, bucket: "returned", gate: "any", confidence: "med", source: "CFB25/26 baseline; journal 10s" },
   offer: { hours: 5, bucket: "returned", gate: "any", confidence: "med", source: "guides; journal 5s; 5h returns weekly, entry logs 0h" },
   socialMedia: { hours: 5, bucket: "sticky", gate: "any", confidence: "high", source: "EZG CFB27; live GenericHoursAction_First=5h" },
-  dm: { hours: 10, bucket: "sticky", gate: "any", confidence: "high", source: "CFB27 sell calc" },
+  dm: { hours: 10, bucket: "sticky", gate: "any", confidence: "high", source: "live CFB27 recruiting screen: DM the Player = 10h; save field ContactHighSchoolCoaches (enum value 6)" },
   friendsFamily: { hours: 25, bucket: "sticky", gate: "any", confidence: "high", source: "ClutchPoints CFB27; live feedback entry 25h" },
   softSell: { hours: 20, bucket: "sticky", gate: "top5", confidence: "high", source: "CFB27 sell calc (~10/motivation)" },
   hardSell: { hours: 40, bucket: "sticky", gate: "top5", confidence: "high", source: "CFB27 sell calc" },
@@ -138,7 +141,8 @@ export const ACTION_TYPE_ALIASES: Record<string, RecruitAction> = {
   searchsocialmedia: "socialMedia",
   sendthehouse: "sendTheHouse",
   generichoursaction_first: "socialMedia",
-  dmtheplayer: "dm",
+  generichoursaction_last: "sendTheHouse", // enum: GenericHoursAction_Last === SendTheHouse (value 9)
+  contacthighschoolcoaches: "dm", // Madden-lineage enum name for CFB27's "DM the Player" (value 6)
   softsell: "softSell",
   hardsell: "hardSell",
   sway: "sway",

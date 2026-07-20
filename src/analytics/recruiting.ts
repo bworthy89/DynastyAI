@@ -136,13 +136,17 @@ export interface RecruitAction {
 }
 
 // The boolean influence-action fields on a target → their labels + hour costs.
+// Madden lineage: the save's RecruitingActionType enum influence band is
+// SearchSocialMedia(5) / ContactHighSchoolCoaches(6) / ContactFriendsAndFamily(7) /
+// SendTheHouse(9). CFB27's UI shows Social Media(5h) / DM the Player(10h) / Friends &
+// Family(25h) / Send the House(50h). Three map by name; by elimination + cost order
+// the "ContactHighSchoolCoaches" slot IS "DM the Player" (10h) — the old HS-coaches
+// slot repurposed. There is no separate "Contact HS Coaches" action in CFB27.
 const INFLUENCE_ACTIONS: { field: string; key: string; label: string; hours: number }[] = [
   { field: "SearchSocialMedia", key: "social", label: "Social Media", hours: 5 },
+  { field: "ContactHighSchoolCoaches", key: "dm", label: "DM the Player", hours: 10 },
   { field: "ContactFriendsAndFamily", key: "ff", label: "Friends & Family", hours: 25 },
   { field: "SendTheHouse", key: "house", label: "Send the House", hours: 50 },
-  // NOTE: "ContactHighSchoolCoaches" was removed here — that action does not exist
-  // in CFB27 (confirmed with the user). DM ("DMThePlayer"?) is a real in-game sticky
-  // action but its save field name is unconfirmed, so it's intentionally not read yet.
 ];
 
 const truthy = (v: unknown): boolean => v === true || String(v ?? "").toLowerCase() === "true";
