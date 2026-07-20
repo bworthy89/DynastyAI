@@ -10,9 +10,12 @@ import type { AnalyzeResult } from "./api-types.js";
 // sim / play), the fingerprint changes and the cache misses → a full re-analysis.
 // Best-effort and read-only toward the game save; keyed under the app's userData.
 
-// Bump when the AnalyzeResult shape changes so older cached payloads are ignored
-// (a stale-shaped result missing new fields could break the renderer).
-const CACHE_VERSION = 1;
+// Bump on ANY change that alters the analysis OUTPUT for the same save — not just the
+// AnalyzeResult SHAPE (new/renamed fields) but also its VALUES or ORDER (scoring,
+// sorting, recommendation logic, …). Otherwise a cached result from before the change
+// is still treated as fresh and served, hiding the new behavior on an unchanged save.
+//   v2 (2026-07-20): GM tab now lists recruits in board order + action-dedup fix.
+const CACHE_VERSION = 2;
 
 const DIR = () => join(app.getPath("userData"), "analysis-cache");
 const keyFor = (savePath: string): string => createHash("sha256").update(savePath).digest("hex").slice(0, 16);
