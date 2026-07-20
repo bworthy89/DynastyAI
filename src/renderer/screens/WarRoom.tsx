@@ -80,7 +80,7 @@ export function WarRoom({ data }: { data: AnalyzeResult }): React.JSX.Element {
             <div className="l" />
             <span className="sec-note">
               {board.onBoard} {board.onBoard === 1 ? "recruit" : "recruits"} · {board.hoursTotal.toLocaleString()} hrs/week
-              {board.hoursAssigned > 0 ? ` · ${board.hoursAssigned.toLocaleString()} assigned` : " · not yet assigned"}
+              {" · "}{(data.gmPlan.hours.stickyCommitted ?? 0).toLocaleString()} locked · {(data.gmPlan.hours.available ?? board.hoursTotal).toLocaleString()} free
             </span>
           </div>
 

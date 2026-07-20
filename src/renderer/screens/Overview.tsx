@@ -121,7 +121,9 @@ export function Overview({ data, onNavigate }: { data: AnalyzeResult; onNavigate
   const topTargets = rec.recruits.slice(0, 4);
   const topBrief = data.briefing.items.slice(0, 3);
   const topOffer = p.nil.offers[0];
-  const portal = p.recruitingClass.transfers;
+  // Portal focus comes from the board plan (rail 2 board composition), same source
+  // as the GM tab's "The Class" — not the old classPlan, so the two tabs agree.
+  const portalSlots = (data.boardPlan?.slots ?? []).filter((s) => s.channel === "portal");
 
   return (
     <div className="wrap ov">
@@ -232,7 +234,7 @@ export function Overview({ data, onNavigate }: { data: AnalyzeResult; onNavigate
             <li><span className="ov-k">NIL tilt</span><span className="ov-v">{TILT_LABEL[p.nil.tilt] ?? p.nil.tilt}</span></li>
             {topOffer ? <li><span className="ov-k">Top offer</span><span className="ov-v"><span className="ov-pos">{topOffer.position}</span> {topOffer.name} · {topOffer.amount}</span></li> : null}
             <li><span className="ov-k">Hours</span><span className="ov-v">{p.hours.total.toLocaleString()}/wk · {p.hours.cap} cap</span></li>
-            {portal.length > 0 ? <li><span className="ov-k">Portal</span><span className="ov-v">{portal.slice(0, 4).map((t) => t.group).join(" · ")} ({p.recruitingClass.totalTransfers})</span></li> : null}
+            {portalSlots.length > 0 ? <li><span className="ov-k">Portal</span><span className="ov-v">{portalSlots.slice(0, 4).map((s) => s.name).join(" · ")} ({data.boardPlan?.portalTotal ?? 0})</span></li> : null}
           </ul>
         </Panel>
       </div>
