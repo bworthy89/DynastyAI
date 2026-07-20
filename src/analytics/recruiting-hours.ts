@@ -112,6 +112,7 @@ const OFFER_PRIORITY = 55; // don't burn a scholarship slot below this priority
 const HOLD_WIN = 70; // above this win% you're a comfortable leader — hold, don't pour
 const INTENSITY_HIGH = 0.66;
 const INTENSITY_MID = 0.5;
+const MOMENTUM_NUDGE = 0.08; // sliding races push a tier harder; gaining ones ease off
 
 export interface RecruitHoursCtx {
   stage: "top10" | "top5" | "top3" | "verbal" | "hard" | "signed" | "unknown";
@@ -123,6 +124,8 @@ export interface RecruitHoursCtx {
   dealbreakerOk: boolean; // meetsDealbreaker(...)
   dealbreakerStrong: boolean; // grade well above the minimum → hard-selling it pays
   active: RecruitAction[]; // actions already committed to this recruit
+  momentum?: "up" | "down" | "flat"; // week-over-week influence trend — sliding pushes harder
+  capRoom?: number; // hours a NEW action may add (per-prospect cap − already committed); default no limit
 }
 
 export interface HoursRec {
@@ -142,13 +145,18 @@ const rec = (action: RecruitAction, note: string): HoursRec => ({ action, hours:
  * stepping past whatever's already active.
  */
 export function nextAction(ctx: RecruitHoursCtx): HoursRec {
+  const room = ctx.capRoom ?? Infinity; // hours a new action may add without busting the cap
   if (ctx.stage === "hard" || ctx.stage === "signed") return hold("locked — hours do nothing");
   if (!ctx.dealbreakerOk) return hold("dealbreaker risk — unsignable, don't spend");
-  if (!ctx.scouted) return rec("scout", "scout to reveal fit + motivations");
-  if (ctx.canOffer && !ctx.hasScholarship && ctx.priority >= OFFER_PRIORITY) return rec("offer", "offer scholarship — entry + set NIL");
+  if (room <= 0) return hold("at the weekly cap — spend on other targets");
+  if (!ctx.scouted && ACTIONS.scout.hours <= room) return rec("scout", "scout to reveal fit + motivations");
+  if (ctx.canOffer && !ctx.hasScholarship && ctx.priority >= OFFER_PRIORITY && ACTIONS.offer.hours <= room) return rec("offer", "offer scholarship — entry + set NIL");
   if (ctx.winPct >= HOLD_WIN) return hold("maintain — hold your lead");
 
-  const intensity = clamp01((ctx.priority / 100) * 0.6 + ((100 - ctx.winPct) / 100) * 0.4);
+  // Intensity leans on program value + how contested the race is, nudged by the
+  // week-over-week trend: a SLIDING race pushes a tier harder, a GAINING one eases.
+  const nudge = ctx.momentum === "down" ? MOMENTUM_NUDGE : ctx.momentum === "up" ? -MOMENTUM_NUDGE : 0;
+  const intensity = clamp01((ctx.priority / 100) * 0.6 + ((100 - ctx.winPct) / 100) * 0.4 + nudge);
   const pitchesOk = ctx.stage === "top5" || ctx.stage === "top3" || ctx.stage === "verbal";
 
   let ranked: RecruitAction[];
@@ -162,6 +170,7 @@ export function nextAction(ctx: RecruitHoursCtx): HoursRec {
     ranked = ["dm", "socialMedia", "friendsFamily"];
   }
 
-  const pick = ranked.find((a) => !ctx.active.includes(a));
+  // Pick the best-ranked action that isn't already running AND fits the cap room.
+  const pick = ranked.find((a) => !ctx.active.includes(a) && ACTIONS[a].hours <= room);
   return pick ? rec(pick, `${pick} — priority ${ctx.priority}, ${ctx.winPct}% win`) : hold("fully engaged this week");
 }

@@ -86,6 +86,14 @@ describe("allocateHours — discrete recruiting actions", () => {
     expect(w.recommendLabel).not.toBe(""); // still gets a cheap action, not skipped
   });
 
+  it("never recommends past the 50h per-prospect cap", () => {
+    const ff: RecruitAction = { key: "ff", label: "Friends & Family", hours: 25 };
+    const soft: RecruitAction = { key: "soft", label: "Soft Sell", hours: 20 };
+    // 45h already committed → only 5h of room; a high-intensity target must still fit.
+    const a = allocateHours(board([rec({ name: "Full", priority: 95, winPct: 20, stage: "top5", stageLabel: "Top 5", allocatedHours: 45, actions: [ff, soft] })])).allocations[0];
+    expect(a.allocated + a.recommendHours).toBeLessThanOrEqual(50);
+  });
+
   it("keeps a comfortable lead warm with a cheap nudge, not a heavy push", () => {
     // winPct ≥ 70 → nextAction holds the upgrade; the spread still gives a keep-warm floor.
     const lead = rec({ name: "Lead", priority: 80, winPct: 85, rank: 1, rankSize: 6 });

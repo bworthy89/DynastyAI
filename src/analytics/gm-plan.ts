@@ -319,10 +319,18 @@ function activeConfigKeys(r: RecruitView): RecruitAction[] {
   return (r.actions ?? []).map((a) => ACTIVE_TO_CONFIG[a.key]).filter(Boolean) as RecruitAction[];
 }
 
+/** Hours a NEW action may add this week without busting the per-prospect cap
+ *  (50, or 55 with a scholarship offered) — the cap minus what's already committed. */
+function capRoomFor(r: RecruitView): number {
+  const hasScholarship = r.scholarship !== "None" && r.scholarship !== "";
+  const cap = hasScholarship ? PROSPECT_CAP.withScholarship : PROSPECT_CAP.base;
+  return Math.max(0, cap - Math.max(0, r.allocatedHours ?? 0));
+}
+
 /** Map a board recruit onto nextAction's decision context. Offers belong to the
  *  money rail (not the hours plan) and the scout/dealbreaker signals aren't plumbed
  *  onto RecruitView yet, so those gates default off — the hours plan just picks the
- *  best influence/pitch escalation. */
+ *  best influence/pitch escalation, tilted by momentum and bounded by the cap room. */
 function toHoursCtx(r: RecruitView): RecruitHoursCtx {
   return {
     stage: r.stage,
@@ -334,6 +342,8 @@ function toHoursCtx(r: RecruitView): RecruitHoursCtx {
     dealbreakerOk: true, // dealbreaker not yet on RecruitView → don't gate here
     dealbreakerStrong: true,
     active: activeConfigKeys(r),
+    momentum: r.momentum, // sliding races push harder, gaining ones ease
+    capRoom: capRoomFor(r), // never recommend past the per-prospect cap
   };
 }
 
@@ -360,10 +370,11 @@ function recommendAction(r: RecruitView): { label: string; hours: number; note: 
 function keepWarmAction(r: RecruitView): { label: string; hours: number; note: string } {
   if (!isContestable(r)) return { label: "", hours: 0, note: r.flip?.note || "locked" };
   if (r.rank === 1 && Math.max(0, r.allocatedHours ?? 0) >= 40) return { label: "", hours: 0, note: "leading — maintain" };
+  const room = capRoomFor(r);
   const active = new Set(activeConfigKeys(r));
-  const cheap = KEEP_WARM_LADDER.find((a) => !active.has(a));
+  const cheap = KEEP_WARM_LADDER.find((a) => !active.has(a) && ACTIONS[a].hours <= room);
   if (cheap) return { label: ACTION_LABELS[cheap], hours: ACTIONS[cheap].hours, note: "keep-warm" };
-  return recommendAction(r); // fully warm on cheap actions → the real next escalation
+  return recommendAction(r); // fully warm on cheap actions (or capped) → the real next escalation
 }
 
 /**

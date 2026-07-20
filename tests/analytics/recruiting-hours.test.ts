@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { availableHours, boardActionBucket, boardHoursSplit, dealbreakerGrade, meetsDealbreaker, nextAction, type RecruitHoursCtx } from "../../src/analytics/recruiting-hours.js";
+import { ACTIONS } from "../../src/analytics/recruiting-actions-config.js";
 
 describe("availableHours (returned/sticky split)", () => {
   it("frees the pool minus the sticky commitments", () => {
@@ -122,5 +123,21 @@ describe("nextAction", () => {
   it("never recommends a pitch before Top 5", () => {
     const r = nextAction({ ...base, stage: "top10", priority: 95, winPct: 25 });
     expect(["softSell", "hardSell", "sway"]).not.toContain(r.action);
+  });
+
+  it("pushes harder on a sliding race than a gaining one at the same odds", () => {
+    const sliding = nextAction({ ...base, momentum: "down" });
+    const gaining = nextAction({ ...base, momentum: "up" });
+    expect(ACTIONS[sliding.action!].hours).toBeGreaterThan(ACTIONS[gaining.action!].hours);
+  });
+
+  it("respects the per-recruit cap room — never recommends an action that won't fit", () => {
+    const r = nextAction({ ...base, priority: 95, winPct: 20, capRoom: 15 });
+    expect(r.action).not.toBeNull();
+    expect(ACTIONS[r.action!].hours).toBeLessThanOrEqual(15);
+  });
+
+  it("holds when the recruit is already at the weekly cap (no room)", () => {
+    expect(nextAction({ ...base, capRoom: 0 }).action).toBeNull();
   });
 });
