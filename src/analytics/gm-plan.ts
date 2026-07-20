@@ -9,7 +9,6 @@ import {
   MAX_SUPPORT_STAFF,
   EFFECTS,
   IMMEDIATE_NEED,
-  HOURS_PER_PROSPECT_CAP,
   TRANSFER_FLOOR,
   TRANSFER_CAP,
   NIL_CONTENDER_OVR,
@@ -19,6 +18,7 @@ import {
 } from "./gm-config.js";
 import type { RecruitView, NilTag, Momentum } from "./recruiting.js";
 import { budgetEnvelope, splitRecruitNil, type ChannelDemand } from "./recruiting-budget.js";
+import { PROSPECT_CAP } from "./recruiting-actions-config.js";
 import { boardHoursSplit } from "./recruiting-hours.js";
 
 const TEAM_UID = 3359508968;
@@ -384,7 +384,7 @@ function keepWarmAction(r: RecruitView): { label: string; hours: number; note: s
  * is. No fractional "+17" — every recommendation is a named action at its fixed cost.
  */
 export function allocateHours(board: RecruitingBoard): GmHoursPlan {
-  const cap = HOURS_PER_PROSPECT_CAP;
+  const cap = PROSPECT_CAP.base;
   const pool = Math.max(0, board.hoursTotal);
   const assigned = Math.max(0, board.hoursAssigned);
 

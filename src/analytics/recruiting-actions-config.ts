@@ -5,10 +5,10 @@
 // (collegefootball.gg, ClutchPoints, sell calc), the app journal, and a live
 // Wk-2 Tulane save. See docs/plans/2026-07-19-recruiting-engine-redesign.md §2.
 //
-// NOTE: this file is the NEW single source of truth for the action economy.
-// Existing consumers (gm-config.ts HOURS_PER_PROSPECT_CAP/VISIT_COST/MAX_VISITS,
-// gm-plan.ts ACTION_LADDER, recruiting.ts INFLUENCE_ACTIONS) migrate onto it in
-// their own build steps — left untouched here so nothing breaks mid-migration.
+// NOTE: this file is the single source of truth for the action economy. The old
+// gm-config hours constants (HOURS_PER_PROSPECT_CAP / VISIT_COST / MAX_VISITS /
+// VISIT_*_FLOOR / HOURS_EVEN_BLEND) were retired in favor of PROSPECT_CAP / ACTIONS
+// / HOURS_POOL here; gm-plan.ts reads PROSPECT_CAP.base for the per-prospect cap.
 
 /** The discrete recruiting actions hours are spent on. CFB27's UI influence band is
  *  Social Media(5h) / DM the Player(10h) / Friends & Family(25h) / Send the House(50h).
