@@ -49,11 +49,23 @@ const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no confusable 0/O/1
 const ACCESS_CODE = Array.from({ length: 6 }, () => CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)]).join("");
 let currentSavePath: string | null = null; // the last save opened on the desktop
 let lanServer: LanServer | null = null;
+let lastResult: AnalyzeResult | null = null; // the desktop's last analysis, cached for the LAN companion
 
-/** Analyze the save the desktop currently has open — the LAN server's data source. */
+/** Run the full pipeline and cache the result so the LAN companion can serve it. */
+async function runAndCache(provider: RecordProvider, onProgress?: (step: AnalyzeStepId) => void): Promise<AnalyzeResult> {
+  lastResult = await analyzeWith(provider, onProgress);
+  return lastResult;
+}
+
+/** The LAN server's data source: serve the desktop's LAST computed result (cached),
+ *  so a phone / second PC gets an INSTANT response instead of re-parsing the save and
+ *  re-running every LLM advisor on each request (which had no progress feedback, so
+ *  it just hung). It also keeps the phone in sync with what the desktop is showing.
+ *  Recompute only as a fallback: a save is open but nothing has been cached yet. */
 async function lanAnalyze(): Promise<AnalyzeResult> {
+  if (lastResult) return lastResult;
   if (!currentSavePath) throw new Error("Open a dynasty save on the PC first, then refresh here.");
-  return analyzeWith(await franchiseSaveProvider(currentSavePath));
+  return runAndCache(await franchiseSaveProvider(currentSavePath));
 }
 
 // --- Engine bridge ----------------------------------------------------------
@@ -375,7 +387,7 @@ ipcMain.handle("analyzeSave", async (event, filePath: string) => {
     event.sender.send("analyze:progress", step);
   };
   emit("reading");
-  return analyzeWith(await franchiseSaveProvider(filePath), emit);
+  return runAndCache(await franchiseSaveProvider(filePath), emit);
 });
 
 // LAN companion-server info for connecting a phone (URL + access code + QR).
@@ -401,7 +413,7 @@ ipcMain.handle("analyze", (event, folder: string) => {
     event.sender.send("analyze:progress", step);
   };
   emit("reading");
-  return analyzeWith(jsonFolderProvider(folder), emit);
+  return runAndCache(jsonFolderProvider(folder), emit);
 });
 
 // --- OpenAI API key (for richer LLM scouting prose) ----------------------
