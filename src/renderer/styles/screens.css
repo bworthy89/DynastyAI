@@ -1625,6 +1625,26 @@ footer em {
   background: var(--garnet);
   border-color: var(--garnet);
 }
+/* Cost calibration — observed-vs-assumed action costs, learned week over week */
+.gm-cost-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 8px 0 0;
+  font-family: var(--body);
+  font-size: 11px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.gm-cost-check-label {
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.gm-cost-item.is-off { color: var(--gold); font-weight: 600; }
+.gm-cost-n { color: var(--rule-2); }
 /* Budget envelope (L2) — the Dynasty-Points pool the NIL lines draw from */
 .gm-nil-envelope {
   display: flex;

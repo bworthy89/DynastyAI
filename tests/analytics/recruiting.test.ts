@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { analyzeRecruiting, readRecruitActions } from "../../src/analytics/recruiting.js";
+import { analyzeRecruiting, readRecruitActions, collectActionObservations } from "../../src/analytics/recruiting.js";
 import type { RecordProvider } from "../../src/parser/source.js";
 import type { Row } from "../../src/parser/load-table.js";
 import type { GroupKey, Status } from "../../src/analytics/config.js";
@@ -163,6 +163,24 @@ describe("analyzeRecruiting", () => {
 
     const social = readRecruitActions(provider, target).actions.find((a) => a.label === "Social Media");
     expect(social?.key).toBe("social");
+  });
+
+  it("collects raw action observations, skipping visits (their logged hours are bundled)", () => {
+    const E1 = "00000000000000000000000000000001";
+    const E2 = "00000000000000000000000000000010";
+    const target: Row = { _row: 0, _isEmpty: false, RecruitingFeedback: "fb" };
+    const refs: Record<string, Row> = {
+      fb: { _row: 1, _isEmpty: false, RecruitingActionFeedbackEntry0: E1, RecruitingActionFeedbackEntry1: E2 },
+      [E1]: { _row: 2, _isEmpty: false, RecruitingActionType: "ContactFriendsAndFamily", HoursSpent: 25 },
+      [E2]: { _row: 3, _isEmpty: false, RecruitingActionType: "VisitRecruitsSchool", HoursSpent: 50 },
+    };
+    const provider: RecordProvider = {
+      records: (uid) => (uid === 3987156317 ? [target] : []),
+      refRecord: (ref) => (typeof ref === "string" ? refs[ref] ?? null : null),
+    };
+    const obs = collectActionObservations(provider);
+    expect(obs).toContainEqual({ type: "ContactFriendsAndFamily", hours: 25 });
+    expect(obs.some((o) => /visit/i.test(o.type))).toBe(false); // visits excluded (bundled HoursSpent)
   });
 
   it("returns a fully empty board when the recruiting tables are absent", () => {

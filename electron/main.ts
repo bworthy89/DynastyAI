@@ -11,7 +11,7 @@ import type { LlmClient } from "../src/ai/llm.js";
 // the per-analysis client) so it survives across analyses.
 const llmCache = new Map<string, Record<string, unknown>>();
 import { analyzeFromProvider, type RosterAnalysis } from "../src/analytics/engine.js";
-import { analyzeRecruiting, suggestBoardNil, type RecruitingBoard } from "../src/analytics/recruiting.js";
+import { analyzeRecruiting, suggestBoardNil, collectActionObservations, type RecruitingBoard } from "../src/analytics/recruiting.js";
 import { analyzeSchedule } from "../src/analytics/schedule.js";
 import { analyzeNation } from "../src/analytics/nation.js";
 import { buildTeamSummary } from "../src/analytics/team-summary.js";
@@ -34,6 +34,8 @@ import { applyBlueprintAdvice } from "../src/ai/blueprint-advisor.js";
 import { loadHistory, saveHistory } from "./snapshot-store.js";
 import { loadRecruitMemory, saveRecruitMemory } from "./recruit-memory-store.js";
 import { recordWeek } from "../src/analytics/recruit-memory.js";
+import { loadCostJournal, saveCostJournal } from "./cost-journal-store.js";
+import { recordCostWeek } from "../src/analytics/cost-journal.js";
 import { GROUP_NAMES } from "../src/analytics/config.js";
 import { storeApiKey, clearApiKey, resolveApiKey, keyStatus } from "./api-key.js";
 import { startLanServer, type LanServer } from "./lan-server.js";
@@ -165,6 +167,18 @@ async function analyzeWith(
       advisedGm.plan.hours.allocations.map((a) => ({ name: a.name, already: a.allocated, influence: a.influence ?? 0 })),
     );
     saveRecruitMemory(analysis.team, memResult.memory);
+
+    // Cost journal: record every action the game logged this week (type + HoursSpent)
+    // and reconcile the accumulated history against the assumed config costs, so the
+    // app self-verifies the unconfirmed scout/offer/visit costs from real play.
+    const costResult = recordCostWeek(
+      loadCostJournal(analysis.team),
+      analysis.dynastyYear,
+      analysis.week,
+      collectActionObservations(provider),
+    );
+    saveCostJournal(analysis.team, costResult.journal);
+
     const hours = {
       ...advisedGm.plan.hours,
       allocations: advisedGm.plan.hours.allocations.map((a) => ({
@@ -236,6 +250,7 @@ async function analyzeWith(
       coach,
       needGrid,
       boardPlan,
+      costCalibration: costResult.reconciliation,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

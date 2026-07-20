@@ -3,6 +3,7 @@ import type { Row } from "../parser/load-table.js";
 import { findUserTeam, findUserTeamRow } from "../domain/normalize-team.js";
 import { POSITION_TO_GROUP, type GroupKey, type Status } from "./config.js";
 import { ACTIONS, ACTION_TYPE_ALIASES, ACTION_LABELS, type RecruitAction as ActionKey } from "./recruiting-actions-config.js";
+import type { ActionObservation } from "./recruiting-actions.js";
 import {
   FACTOR_WEIGHTS,
   FACTOR_FLOOR,
@@ -241,6 +242,26 @@ export function readRecruitActions(provider: RecordProvider, target: Row): { all
   // Per-prospect allocated hours exclude off-cap actions (visits) — those draw on
   // the team pool, not the 50/prospect cap.
   return { allocatedHours: actions.reduce((s, a) => s + (a.offCap ? 0 : a.hours), 0), actions };
+}
+
+/** Every action the game logged on the user's board this cycle, as raw
+ *  {type, HoursSpent} observations — the input to the cost-journal reconciler.
+ *  Absent table → []. */
+export function collectActionObservations(provider: RecordProvider): ActionObservation[] {
+  let targets: Row[] = [];
+  try { targets = provider.records(USER_TARGET_UID); } catch { return []; }
+  const obs: ActionObservation[] = [];
+  for (const t of targets) {
+    for (const e of feedbackEntries(provider, t)) {
+      const type = str(e["RecruitingActionType"]);
+      // Visits log a BUNDLED HoursSpent (weekly engagement, not the visit's own
+      // cost — the reason visits are off-cap/proximity-priced), so they'd pollute
+      // the cost reconciliation with a permanent false mismatch. Skip them.
+      if (/visit/i.test(type)) continue;
+      obs.push({ type, hours: num(e["HoursSpent"]) });
+    }
+  }
+  return obs;
 }
 
 /** The user's standing among a prospect's interested schools: how many schools

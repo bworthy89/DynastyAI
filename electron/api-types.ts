@@ -396,4 +396,14 @@ export interface AnalyzeResult {
   coach: CoachView; // Coach Point advisor
   needGrid: NeedGridGroupView[]; // 4-year roster projection → recruiting channel per group
   boardPlan: BoardPlanView; // recruiting class composition: how many, HS vs portal
+  costCalibration: CostCalibrationView[]; // observed-vs-assumed action costs from the week-over-week journal
+}
+
+/** One action's assumed-vs-observed hour cost, from the cost journal's reconciliation. */
+export interface CostCalibrationView {
+  action: string; // config action key (scout / offer / visit / …)
+  assumed: number; // the config's cost
+  observed: number; // the most common HoursSpent the game actually charged
+  samples: number; // observations behind `observed`
+  agrees: boolean; // observed === assumed
 }

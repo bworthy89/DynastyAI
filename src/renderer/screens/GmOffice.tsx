@@ -28,6 +28,12 @@ const NIL_TILT_LABEL: Record<string, string> = {
 
 const NIL_OFFER_TAG: Record<string, string> = { ask: "at ask", push: "push", hold: "hold", none: "—" };
 
+const COST_LABEL: Record<string, string> = {
+  scout: "Scout", offer: "Offer", visit: "Visit", socialMedia: "Social Media",
+  dm: "DM", friendsFamily: "Friends & Family", softSell: "Soft Sell",
+  hardSell: "Hard Sell", sway: "Sway", sendTheHouse: "Send the House",
+};
+
 function StageChip({ when, current }: { when: string; current: string }): React.JSX.Element {
   const now = when === current;
   return <span className={`gm-when${now ? " is-now" : ""}`}>{STAGE_LABEL[when] ?? when}{now ? " · now" : ""}</span>;
@@ -309,6 +315,19 @@ export function GmOffice({ data }: { data: AnalyzeResult }): React.JSX.Element {
           </>
         )}
         <GmTake>{p.hours.prose}</GmTake>
+        {/* Cost calibration — observed-vs-assumed action costs, learned week over week */}
+        {data.costCalibration.length > 0 && (
+          <p className="gm-cost-check">
+            <span className="gm-cost-check-label">Cost check</span>
+            {data.costCalibration.map((c) => (
+              <span key={c.action} className={`gm-cost-item${c.agrees ? "" : " is-off"}`}>
+                {COST_LABEL[c.action] ?? c.action} {c.observed}h
+                {c.agrees ? " ✓" : ` (assumed ${c.assumed})`}
+                <span className="gm-cost-n"> ·{c.samples}</span>
+              </span>
+            ))}
+          </p>
+        )}
       </Section>
 
       {/* NIL */}
