@@ -18,7 +18,8 @@ import {
 } from "./gm-config.js";
 import type { RecruitView, NilTag, Momentum } from "./recruiting.js";
 import { budgetEnvelope, splitRecruitNil, type ChannelDemand } from "./recruiting-budget.js";
-import { PROSPECT_CAP } from "./recruiting-actions-config.js";
+import { PROSPECT_CAP, ACTIONS, ACTION_LABELS, type RecruitAction } from "./recruiting-actions-config.js";
+import { nextAction, type RecruitHoursCtx } from "./recruiting-hours.js";
 import { boardHoursSplit } from "./recruiting-hours.js";
 
 const TEAM_UID = 3359508968;
@@ -296,31 +297,11 @@ function userCoachName(provider: RecordProvider, teamRow: Row): { name: string; 
   return { name, archetype: str(c["DominantArchetype"]) };
 }
 
-const clamp01 = (n: number): number => Math.max(0, Math.min(1, n));
-
 /** A contestable target can no longer be moved with hours once it's locked in
  *  (signed / hard commit). Everything else is in play. */
 function isContestable(r: RecruitView): boolean {
   return !r.flip?.locked && r.stage !== "signed" && r.stage !== "hard";
 }
-
-type Action = { key: string; label: string; hours: number };
-
-// Influence actions — available from the Discovery phase (as soon as a prospect is
-// on the board). Hours are fixed by the game; you spend by choosing an action.
-const INFLUENCE_ACTIONS: Action[] = [
-  { key: "social", label: "Social Media", hours: 5 },
-  { key: "dm", label: "DM the Player", hours: 10 },
-  { key: "ff", label: "Friends & Family", hours: 25 },
-  { key: "house", label: "Send the House", hours: 50 },
-];
-
-// Pitch actions — the Pitch phase. Verified across CFB 26/27 guides: Soft Sell,
-// Hard Sell (and Sway) UNLOCK ONLY once the recruit has narrowed to their Top 5.
-const PITCH_ACTIONS: Action[] = [
-  { key: "soft", label: "Soft Sell", hours: 20 },
-  { key: "hard", label: "Hard Sell", hours: 40 },
-];
 
 /** Pitches (Soft/Hard Sell) are available only once the prospect is in his Top 5
  *  (Top 5 / Top 3 / Verbal). Before that only influence actions can be run. */
@@ -328,52 +309,61 @@ export function pitchesAvailable(stage: RecruitView["stage"]): boolean {
   return stage === "top5" || stage === "top3" || stage === "verbal";
 }
 
-/** The actions actually runnable on this prospect right now, cheapest → heaviest. */
-function availableActions(r: RecruitView): Action[] {
-  const list = [...INFLUENCE_ACTIONS];
-  if (pitchesAvailable(r.stage)) list.push(...PITCH_ACTIONS);
-  return list.sort((a, b) => a.hours - b.hours);
+// The recruiting.ts short action keys → the config action keys nextAction reasons
+// about, so an action already on a prospect is recognized as active.
+const ACTIVE_TO_CONFIG: Record<string, RecruitAction> = {
+  social: "socialMedia", dm: "dm", ff: "friendsFamily", house: "sendTheHouse",
+  soft: "softSell", hard: "hardSell", sway: "sway", visit: "visit", scholarship: "offer",
+};
+function activeConfigKeys(r: RecruitView): RecruitAction[] {
+  return (r.actions ?? []).map((a) => ACTIVE_TO_CONFIG[a.key]).filter(Boolean) as RecruitAction[];
 }
 
-/** How hard to push this prospect (0..1), from program value + how winnable the
- *  race is + momentum — used to pick which action tier to recommend. */
-function pushIntensity(r: RecruitView): number {
-  const rankScore = r.rank > 0 && r.rankSize > 0 ? (r.rankSize - (r.rank - 1)) / r.rankSize : 0.5;
-  const base = 0.45 * clamp01((r.priority ?? 0) / 100) + 0.35 * clamp01((r.winPct ?? 0) / 100) + 0.2 * clamp01(rankScore);
-  const nudge = r.momentum === "up" ? 0.05 : r.momentum === "down" ? -0.05 : 0;
-  return clamp01(base + nudge);
+/** Map a board recruit onto nextAction's decision context. Offers belong to the
+ *  money rail (not the hours plan) and the scout/dealbreaker signals aren't plumbed
+ *  onto RecruitView yet, so those gates default off — the hours plan just picks the
+ *  best influence/pitch escalation. */
+function toHoursCtx(r: RecruitView): RecruitHoursCtx {
+  return {
+    stage: r.stage,
+    priority: r.priority,
+    winPct: r.winPct,
+    hasScholarship: r.scholarship !== "None" && r.scholarship !== "",
+    canOffer: false, // offers are the money rail, not the hours plan
+    scouted: true, // scouting signal not yet plumbed → assume scouted (no scout spam)
+    dealbreakerOk: true, // dealbreaker not yet on RecruitView → don't gate here
+    dealbreakerStrong: true,
+    active: activeConfigKeys(r),
+  };
 }
 
-/** The recommended NEXT action for a prospect — chosen ONLY from what's available
- *  at his stage (no pitches before Top 5). Picks a tier from the push intensity,
- *  skips actions already active, holds a heavily-invested leader. Always a real
- *  action or nothing (never a fractional hour figure). */
+// The cheapest influence actions, in order — the keep-warm floor (never Send the House).
+const KEEP_WARM_LADDER: RecruitAction[] = ["socialMedia", "dm", "friendsFamily"];
+
+/** The recommended NEXT action for a prospect, from nextAction's stage-gated ranked
+ *  ladder (explicit tiers — no length-brittle positional math). Holds locked targets
+ *  and heavily-invested leaders. Always a real action or nothing (never a fraction). */
 function recommendAction(r: RecruitView): { label: string; hours: number; note: string } {
   if (!isContestable(r)) return { label: "", hours: 0, note: r.flip?.note || "locked" };
-  const allocated = Math.max(0, r.allocatedHours ?? 0);
   // Comfortable leader who's already invested heavily → hold, don't overspend.
-  if (r.rank === 1 && allocated >= 40) return { label: "", hours: 0, note: "leading — maintain" };
-
-  const ladder = availableActions(r);
-  const tier = Math.max(0, Math.min(ladder.length - 1, Math.floor(pushIntensity(r) * ladder.length)));
-  const activeKeys = new Set((r.actions ?? []).map((a) => a.key));
-
-  // Recommend the tier's action; if it's already active, step up to the next new one.
-  for (let i = tier; i < ladder.length; i++) {
-    if (!activeKeys.has(ladder[i].key)) return { label: ladder[i].label, hours: ladder[i].hours, note: "" };
-  }
-  return { label: "", hours: 0, note: "pushing hard already" };
+  if (r.rank === 1 && Math.max(0, r.allocatedHours ?? 0) >= 40) return { label: "", hours: 0, note: "leading — maintain" };
+  const next = nextAction(toHoursCtx(r));
+  if (!next.action) return { label: "", hours: 0, note: next.note };
+  return { label: ACTION_LABELS[next.action], hours: next.hours, note: next.note };
 }
 
-/** The cheapest keep-warm action for a recruit — a small nudge so a target we're
- *  not fully pushing still edges forward this week. Falls through to
- *  recommendAction's hold when the recruit is locked / a comfortable leader. */
+/** The cheapest keep-warm action for a recruit — a small nudge so every target
+ *  we're contesting edges forward this week (the "cover each recruit" spread). Only
+ *  a truly locked target or a heavily-invested leader gets nothing; a comfortable
+ *  lead still earns a cheap floor. Falls through to the full escalation when every
+ *  cheap influence action is already running. */
 function keepWarmAction(r: RecruitView): { label: string; hours: number; note: string } {
-  const full = recommendAction(r);
-  if (!full.label) return full; // locked / maintain — nothing to keep warm
-  const activeKeys = new Set((r.actions ?? []).map((a) => a.key));
-  const cheap = availableActions(r).find((a) => !activeKeys.has(a.key));
-  return cheap ? { label: cheap.label, hours: cheap.hours, note: "keep-warm" } : full;
+  if (!isContestable(r)) return { label: "", hours: 0, note: r.flip?.note || "locked" };
+  if (r.rank === 1 && Math.max(0, r.allocatedHours ?? 0) >= 40) return { label: "", hours: 0, note: "leading — maintain" };
+  const active = new Set(activeConfigKeys(r));
+  const cheap = KEEP_WARM_LADDER.find((a) => !active.has(a));
+  if (cheap) return { label: ACTION_LABELS[cheap], hours: ACTIONS[cheap].hours, note: "keep-warm" };
+  return recommendAction(r); // fully warm on cheap actions → the real next escalation
 }
 
 /**

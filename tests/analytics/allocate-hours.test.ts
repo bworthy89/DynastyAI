@@ -68,14 +68,23 @@ describe("allocateHours — discrete recruiting actions", () => {
     expect(a.recommendNote.toLowerCase()).toContain("maintain");
   });
 
-  it("recommends a heavier action for the stronger race", () => {
-    const strong = rec({ name: "Strong", priority: 90, winPct: 85, rank: 1, rankSize: 6 });
-    const weak = rec({ name: "Weak", priority: 30, winPct: 15, rank: 6, rankSize: 6 });
+  it("recommends a heavier action for the higher-priority contested race", () => {
+    // nextAction pours hours into contested races worth winning (not comfortable leads).
+    const strong = rec({ name: "Strong", priority: 90, winPct: 45, rank: 2, rankSize: 6 });
+    const weak = rec({ name: "Weak", priority: 30, winPct: 45, rank: 4, rankSize: 6 });
     const plan = allocateHours(board([strong, weak]));
     const s = plan.allocations.find((a) => a.name === "Strong")!;
     const w = plan.allocations.find((a) => a.name === "Weak")!;
     expect(s.recommendHours).toBeGreaterThan(w.recommendHours);
     expect(w.recommendLabel).not.toBe(""); // still gets a cheap action, not skipped
+  });
+
+  it("keeps a comfortable lead warm with a cheap nudge, not a heavy push", () => {
+    // winPct ≥ 70 → nextAction holds the upgrade; the spread still gives a keep-warm floor.
+    const lead = rec({ name: "Lead", priority: 80, winPct: 85, rank: 1, rankSize: 6 });
+    const a = allocateHours(board([lead])).allocations[0];
+    expect(a.recommendLabel).not.toBe(""); // covered, not skipped
+    expect(a.recommendHours).toBeLessThanOrEqual(10); // a nudge, not Send the House
   });
 
   it("skips an action already active and steps up a tier", () => {
