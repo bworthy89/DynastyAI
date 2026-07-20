@@ -308,6 +308,7 @@ export interface RecruitView {
   stage: FunnelStage; // normalized commitment funnel stage
   stageLabel: string; // display label ("" when unknown)
   flip: FlipGuidance; // late-cycle lock/protect/contest guidance
+  boardIndex?: number; // position on the in-game board (RecruitingBoard.Recruits[] order)
 }
 
 /** The engine's suggested NIL offer for a board target. */
@@ -482,10 +483,35 @@ const EMPTY: RecruitingBoard = { onBoard: 0, hoursTotal: 0, hoursAssigned: 0, re
  * development. Returns an empty board (rather than throwing) if the recruiting
  * tables aren't present.
  */
+/** The user's board targets in the on-screen board order — the RecruitingBoard's
+ *  Recruits[] array (the ordered list reordering rewrites). Falls back to the table
+ *  row order when that array isn't resolvable (e.g. a JSON export without it). */
+function boardTargets(provider: RecordProvider): Row[] {
+  try {
+    const teamRow = findUserTeamRow(provider.records(TEAM_UID));
+    const board = teamRow ? provider.refRecord(teamRow["RecruitingBoard"]) : null;
+    const arr = board ? provider.refRecord(board["Recruits"]) : null;
+    if (arr) {
+      const slots = Object.keys(arr)
+        .filter((k) => /^RecruitTarget\d+$/.test(k))
+        .sort((a, b) => Number(a.slice(13)) - Number(b.slice(13)));
+      const ordered: Row[] = [];
+      for (const slot of slots) {
+        const t = provider.refRecord(arr[slot]);
+        if (t && t["Recruit"]) ordered.push(t);
+      }
+      if (ordered.length > 0) return ordered;
+    }
+  } catch {
+    /* fall through to the table row order */
+  }
+  return provider.records(USER_TARGET_UID);
+}
+
 export function analyzeRecruiting(provider: RecordProvider, groups: GroupSignal[]): RecruitingBoard {
   let targets: Row[];
   try {
-    targets = provider.records(USER_TARGET_UID);
+    targets = boardTargets(provider);
   } catch {
     return EMPTY;
   }
@@ -503,7 +529,7 @@ export function analyzeRecruiting(provider: RecordProvider, groups: GroupSignal[
   const need = needByGroup(groups);
   const board: RecruitView[] = [];
 
-  for (const target of targets) {
+  for (const [boardIndex, target] of targets.entries()) {
     const rec = provider.refRecord(target["Recruit"]);
     if (!rec) continue;
     const player = provider.refRecord(rec["Player"]);
@@ -605,6 +631,7 @@ export function analyzeRecruiting(provider: RecordProvider, groups: GroupSignal[
       stage,
       stageLabel: funnelStageLabel(stage),
       flip: flipGuidance(stage, you >= topRival),
+      boardIndex,
     });
   }
 

@@ -420,7 +420,11 @@ export function allocateHours(board: RecruitingBoard): GmHoursPlan {
     }
   }
 
-  const allocations: GmHourAllocation[] = recruits.map((r) => {
+  // Allocate in priority order (above), but DISPLAY in the in-game board order so the
+  // GM tab's list matches the board on screen. recFor is keyed by recruit, so the
+  // reordering just changes iteration order, not who got what.
+  const displayOrder = [...board.recruits].sort((a, b) => (a.boardIndex ?? 0) - (b.boardIndex ?? 0));
+  const allocations: GmHourAllocation[] = displayOrder.map((r) => {
     const nil = r.suggestedNil ?? { amount: 0, pct: 0, tag: "none" as NilTag };
     const spendable = nil.tag === "ask" || nil.tag === "push";
     const rec = recFor.get(r) ?? { label: "", hours: 0, note: "" };

@@ -25,6 +25,7 @@ const PRELOAD_UNIQUE_IDS = [
   2332540366, // ProspectTargetSchool[] (top-schools array)
   220276943, // RecruitingBoard         (per-team hours budget)
   3987156317, // UserRecruitTarget       (the user's actual board targets)
+  2412159097, // RecruitTarget[]          (the board's on-screen order → UserRecruitTarget refs)
   1860529246, // Coach                   (HC + coordinators for the AI GM plan)
   4049338978, // SeasonGame              (the schedule + results — Dynasty Hub)
   2377187865, // Stadium                 (venue names for matchup previews)
