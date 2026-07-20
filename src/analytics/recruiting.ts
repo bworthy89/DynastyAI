@@ -2,7 +2,7 @@ import type { RecordProvider } from "../parser/source.js";
 import type { Row } from "../parser/load-table.js";
 import { findUserTeam, findUserTeamRow } from "../domain/normalize-team.js";
 import { POSITION_TO_GROUP, type GroupKey, type Status } from "./config.js";
-import { ACTION_TYPE_ALIASES, ACTION_LABELS } from "./recruiting-actions-config.js";
+import { ACTIONS, ACTION_TYPE_ALIASES, ACTION_LABELS, type RecruitAction as ActionKey } from "./recruiting-actions-config.js";
 import {
   FACTOR_WEIGHTS,
   FACTOR_FLOOR,
@@ -150,6 +150,19 @@ const INFLUENCE_ACTIONS: { field: string; key: string; label: string; hours: num
   { field: "SendTheHouse", key: "house", label: "Send the House", hours: 50 },
 ];
 
+// The short key the GM planner recommends against (gm-plan INFLUENCE_ACTIONS /
+// PITCH_ACTIONS). Actions read from the feedback log resolve to these so an action
+// already run is recognized as active and not re-recommended by keep-warm.
+const RECO_KEY: Partial<Record<ActionKey, string>> = {
+  socialMedia: "social",
+  dm: "dm",
+  friendsFamily: "ff",
+  sendTheHouse: "house",
+  softSell: "soft",
+  hardSell: "hard",
+  visit: "visit",
+};
+
 const truthy = (v: unknown): boolean => v === true || String(v ?? "").toLowerCase() === "true";
 const isBinRef = (v: unknown): boolean => /^[01]{32}$/.test(String(v ?? "")) && String(v) !== "0".repeat(32);
 
@@ -201,11 +214,14 @@ export function readRecruitActions(provider: RecordProvider, target: Row): { all
     // label via the config alias map; fall back to a spaced-out enum name if unknown.
     const aliasKey = ACTION_TYPE_ALIASES[type.toLowerCase()];
     const label = aliasKey ? ACTION_LABELS[aliasKey] : type.replace(/([a-z])([A-Z])/g, "$1 $2");
+    // Key to the recommender's space so keep-warm dedups it; fall back to a
+    // namespaced key for feedback types with no recommendation equivalent.
+    const key = aliasKey ? RECO_KEY[aliasKey] ?? `fb:${type}` : `fb:${type}`;
     // A visit's cost is PROXIMITY-based (the logged HoursSpent is the real cost —
     // e.g. 15h for a close recruit, more when far). Visits are OFF the per-prospect
     // cap (they draw on the team pool and return weekly), so show the real cost but
     // keep it out of the prospect's allocated total.
-    actions.push({ key: `fb:${type}`, label, hours: logged, offCap: isVisit || undefined });
+    actions.push({ key, label, hours: logged, offCap: isVisit || undefined });
   }
 
   // Queued weekly influence actions (boolean fields).
@@ -213,10 +229,13 @@ export function readRecruitActions(provider: RecordProvider, target: Row): { all
     if (truthy(target[a.field])) actions.push({ key: a.key, label: a.label, hours: a.hours });
   }
 
-  // Active pitch (SwayPitch enum; "Invalid" = none).
+  // Active pitch (SwayPitch enum; "Invalid" = none). Key to the recommender's
+  // soft/hard space (Sway has no recommendation equivalent) so an active pitch
+  // dedups against the pitch it would otherwise re-recommend.
   const sway = str(target["SwayPitch"]);
   if (sway && !/^invalid/i.test(sway)) {
-    actions.push({ key: "pitch", label: `${sway} Pitch`, hours: /hard/i.test(sway) ? 40 : 20 });
+    const pitch: ActionKey = /hard/i.test(sway) ? "hardSell" : /sway/i.test(sway) ? "sway" : "softSell";
+    actions.push({ key: RECO_KEY[pitch] ?? "pitch", label: ACTION_LABELS[pitch], hours: ACTIONS[pitch].hours });
   }
 
   // Per-prospect allocated hours exclude off-cap actions (visits) — those draw on
