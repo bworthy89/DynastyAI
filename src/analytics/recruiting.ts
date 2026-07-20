@@ -239,9 +239,15 @@ export function readRecruitActions(provider: RecordProvider, target: Row): { all
     actions.push({ key: RECO_KEY[pitch] ?? "pitch", label: ACTION_LABELS[pitch], hours: ACTIONS[pitch].hours });
   }
 
+  // An action can surface both as a feedback-log entry AND its queued boolean field
+  // (e.g. DM logged this week with its boolean still set) — keep one per key so it's
+  // neither double-listed nor double-counted. Feedback entries come first, so a visit
+  // keeps its real logged hours.
+  const seen = new Set<string>();
+  const unique = actions.filter((a) => (seen.has(a.key) ? false : (seen.add(a.key), true)));
   // Per-prospect allocated hours exclude off-cap actions (visits) — those draw on
   // the team pool, not the 50/prospect cap.
-  return { allocatedHours: actions.reduce((s, a) => s + (a.offCap ? 0 : a.hours), 0), actions };
+  return { allocatedHours: unique.reduce((s, a) => s + (a.offCap ? 0 : a.hours), 0), actions: unique };
 }
 
 /** Every action the game logged on the user's board this cycle, as raw

@@ -183,6 +183,23 @@ describe("analyzeRecruiting", () => {
     expect(obs.some((o) => /visit/i.test(o.type))).toBe(false); // visits excluded (bundled HoursSpent)
   });
 
+  it("does not double-list an action present as both a feedback entry and a boolean field", () => {
+    // DM logged this week (feedback entry) AND its boolean still set — one action, not two.
+    const ENTRY = "00000000000000000000000000000001";
+    const target: Row = { _row: 0, _isEmpty: false, RecruitingFeedback: "fb", ContactHighSchoolCoaches: true };
+    const refs: Record<string, Row> = {
+      fb: { _row: 1, _isEmpty: false, RecruitingActionFeedbackEntry0: ENTRY },
+      [ENTRY]: { _row: 2, _isEmpty: false, RecruitingActionType: "ContactHighSchoolCoaches", HoursSpent: 10 },
+    };
+    const provider: RecordProvider = {
+      records: () => [],
+      refRecord: (ref) => (typeof ref === "string" ? refs[ref] ?? null : null),
+    };
+    const { actions, allocatedHours } = readRecruitActions(provider, target);
+    expect(actions.filter((a) => a.key === "dm")).toHaveLength(1); // one DM, not two
+    expect(allocatedHours).toBe(10); // counted once
+  });
+
   it("returns a fully empty board when the recruiting tables are absent", () => {
     const provider: RecordProvider = {
       records: (uid) => {
