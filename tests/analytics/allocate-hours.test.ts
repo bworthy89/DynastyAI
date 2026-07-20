@@ -54,6 +54,13 @@ describe("allocateHours — discrete recruiting actions", () => {
     expect(a.activeActions).toContain("Visit 50h");
   });
 
+  it("shows an off-cap visit without its bundled hour figure (the 50h isn't the real cost)", () => {
+    const visit: RecruitAction = { key: "visit", label: "Visit", hours: 50, offCap: true };
+    const a = allocateHours(board([rec({ name: "V", actions: [visit] })])).allocations[0];
+    expect(a.activeActions).toContain("Visit · off-cap");
+    expect(a.activeActions.join(" ")).not.toContain("50h"); // never claim a specific (wrong) visit cost
+  });
+
   it("recommends no action for locked (signed / hard-commit) targets, with a note", () => {
     const a = allocateHours(board([rec({ name: "Signed", stage: "signed", flip: { locked: true, note: "signed" } })])).allocations[0];
     expect(a.locked).toBe(true);

@@ -67,7 +67,7 @@ export interface GmHourAllocation {
   stageLabel: string; // funnel stage ("Top 10" / "Top 5" / …)
   pitchesLocked: boolean; // contestable but not yet Top 5 — Soft/Hard Sell unavailable
   allocated: number; // hours ALREADY committed to this prospect (real, from the save)
-  activeActions: string[]; // the discrete actions already on him (e.g. "Visit 50h")
+  activeActions: string[]; // the discrete actions already on him (e.g. "Friends & Family 25h", "Visit · off-cap")
   recommendLabel: string; // the recommended NEXT action ("" = hold / maintain)
   recommendHours: number; // that action's fixed hour cost (0 when none)
   recommendNote: string; // why (locked / maintain / lost cause) when there's no action
@@ -425,7 +425,9 @@ export function allocateHours(board: RecruitingBoard): GmHoursPlan {
       stageLabel: r.stageLabel || "",
       pitchesLocked: isContestable(r) && !pitchesAvailable(r.stage),
       allocated: Math.max(0, r.allocatedHours ?? 0),
-      activeActions: (r.actions ?? []).map((a) => `${a.label} ${a.hours}h${a.offCap ? " · off-cap" : ""}`),
+      // Off-cap actions (visits) log a BUNDLED HoursSpent (not the real proximity
+      // cost the game charges), so show them as off-cap without a misleading figure.
+      activeActions: (r.actions ?? []).map((a) => (a.offCap ? `${a.label} · off-cap` : `${a.label} ${a.hours}h`)),
       recommendLabel: rec.label,
       recommendHours: rec.hours,
       recommendNote: rec.note,
