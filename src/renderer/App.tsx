@@ -30,7 +30,7 @@ function DesktopApp(): React.JSX.Element {
     setRefreshing(true);
     setRefreshError(null);
     try {
-      const data = await window.api.analyzeSave(folder);
+      const data = await window.api.analyzeSave(folder, true); // Refresh forces a fresh pass, bypassing the cache
       if (id !== reqId.current) return; // superseded by a newer refresh / reopen
       setState({ view: "analyzed", data, folder });
     } catch (err) {

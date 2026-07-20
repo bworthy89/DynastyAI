@@ -36,6 +36,7 @@ import { loadRecruitMemory, saveRecruitMemory } from "./recruit-memory-store.js"
 import { recordWeek } from "../src/analytics/recruit-memory.js";
 import { loadCostJournal, saveCostJournal } from "./cost-journal-store.js";
 import { recordCostWeek } from "../src/analytics/cost-journal.js";
+import { loadCachedAnalysis, saveCachedAnalysis } from "./analysis-cache-store.js";
 import { GROUP_NAMES } from "../src/analytics/config.js";
 import { storeApiKey, clearApiKey, resolveApiKey, keyStatus } from "./api-key.js";
 import { startLanServer, type LanServer } from "./lan-server.js";
@@ -381,15 +382,28 @@ ipcMain.handle("pickSave", async (): Promise<string | null> => {
 
 // Parses a raw dynasty save file (read-only) and returns the analysis. Also
 // records the path so the LAN companion server can serve this same save.
-ipcMain.handle("analyzeSave", async (event, filePath: string) => {
+ipcMain.handle("analyzeSave", async (event, filePath: string, force?: boolean) => {
   currentSavePath = filePath;
+  // Skip the whole pass (parse + engine + LLM) if we've already analyzed this exact
+  // save file and it hasn't changed since — an instant re-open. `force` (the Refresh
+  // button) bypasses the cache for a fresh pass.
+  const keyPresent = !!resolveApiKey();
+  if (!force) {
+    const cached = loadCachedAnalysis(filePath, keyPresent);
+    if (cached) {
+      lastResult = cached; // keep the LAN companion in sync with what the desktop shows
+      return cached;
+    }
+  }
   // Push the live stage back to the renderer that asked, so the loading UI shows
   // real progress. "reading" covers opening + preloading the save (the heavy read).
   const emit = (step: AnalyzeStepId): void => {
     event.sender.send("analyze:progress", step);
   };
   emit("reading");
-  return runAndCache(await franchiseSaveProvider(filePath), emit);
+  const result = await runAndCache(await franchiseSaveProvider(filePath), emit);
+  saveCachedAnalysis(filePath, result, keyPresent);
+  return result;
 });
 
 // LAN companion-server info for connecting a phone (URL + access code + QR).

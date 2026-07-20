@@ -10,8 +10,10 @@ const api = {
    *  file path, or null if cancelled. */
   pickSave: (): Promise<string | null> => ipcRenderer.invoke("pickSave"),
 
-  /** Parses a raw dynasty save file (read-only) and resolves to the roster result. */
-  analyzeSave: (filePath: string): Promise<AnalyzeResult> => ipcRenderer.invoke("analyzeSave", filePath),
+  /** Parses a raw dynasty save file (read-only) and resolves to the roster result.
+   *  Returns a cached result if this exact save is unchanged since last analyzed;
+   *  pass `force` to bypass the cache and re-run the full analysis. */
+  analyzeSave: (filePath: string, force?: boolean): Promise<AnalyzeResult> => ipcRenderer.invoke("analyzeSave", filePath, force),
 
   /** Opens a directory-picker dialog. Resolves to the chosen path, or null if cancelled. */
   pickFolder: (): Promise<string | null> => ipcRenderer.invoke("pickFolder"),
