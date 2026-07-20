@@ -228,7 +228,10 @@ export interface GmPlanView {
     rosterSpent: number; recruitSpent: number;
     phase: "rebuild" | "ascending" | "contender";
     tilt: "recruiting" | "split" | "roster";
-    recruitBudget: number; recruitSuggested: number; recruitFunded: number; rosterBudget: number;
+    budget: { total: number; available: number; committed: number; breakdown: { facilityMaintenance: number; rosterNil: number; recruitNil: number } };
+    recruitBudget: number; recruitSuggested: number; recruitFunded: number;
+    hsNil: number; portalNil: number;
+    rosterBudget: number;
     offers: { position: string; name: string; amount: number; tag: "ask" | "push" | "hold" | "none" }[];
     recruitStrategy: string; rosterStrategy: string; prose: string;
   };

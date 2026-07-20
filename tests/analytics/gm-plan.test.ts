@@ -101,4 +101,24 @@ describe("buildGmPlan", () => {
     expect(oscar.trend).toBe("flat");
     expect(oscar.allocated).toBe(0); // fixture has no active actions
   });
+
+  it("reads the Dynasty-Points budget envelope (L2): total, available, committed", () => {
+    expect(p.nil.budget.total).toBe(7275); // ProgramPointBudget
+    expect(p.nil.budget.available).toBe(4000); // RemainingProgramPoints
+    expect(p.nil.budget.committed).toBe(3275); // 7275 − 4000
+    expect(p.nil.budget.breakdown.rosterNil).toBe(1865); // NILProgramPointsSpent
+  });
+
+  it("splits the recruit-NIL pool across HS vs portal by board demand, portal weighted (L5)", () => {
+    // recruit-NIL pool = 20% of 4000 = 800. Demand hs 6 / portal 4 → wHs 6, wPortal 6 → 400/400.
+    const withDemand = buildGmPlan(provider, analysis, board, { hsTotal: 6, portalTotal: 4 });
+    expect(withDemand.nil.hsNil).toBe(400);
+    expect(withDemand.nil.portalNil).toBe(400);
+    expect(withDemand.nil.hsNil + withDemand.nil.portalNil).toBe(withDemand.nil.recruitBudget);
+  });
+
+  it("defaults the channel split to zero when no board demand is given", () => {
+    expect(p.nil.hsNil).toBe(0);
+    expect(p.nil.portalNil).toBe(0);
+  });
 });

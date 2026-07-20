@@ -326,6 +326,17 @@ export function GmOffice({ data }: { data: AnalyzeResult }): React.JSX.Element {
           ))}
         </div>
 
+        {/* Budget envelope (L2) — the Dynasty-Points pool every NIL line draws from */}
+        {p.nil.budget && (
+          <div className="gm-nil-envelope">
+            <span className="gm-env-avail"><strong>{p.nil.budget.available.toLocaleString()}</strong> available</span>
+            <span className="gm-env-committed">
+              {p.nil.budget.committed.toLocaleString()} committed
+              <span className="gm-env-break"> · facilities {p.nil.budget.breakdown.facilityMaintenance.toLocaleString()} · roster {p.nil.budget.breakdown.rosterNil.toLocaleString()} · recruiting {p.nil.budget.breakdown.recruitNil.toLocaleString()}</span>
+            </span>
+          </div>
+        )}
+
         {/* Recruit NIL — concrete per-target offers */}
         <div className="gm-nil-head">
           <span className="gm-nil-h-title">Recruit NIL <span className="gm-when">Regular Season</span></span>
@@ -333,6 +344,20 @@ export function GmOffice({ data }: { data: AnalyzeResult }): React.JSX.Element {
             <strong>{p.nil.recruitSuggested.toLocaleString()}</strong> / {p.nil.recruitBudget.toLocaleString()} pts · {p.nil.recruitFunded} funded
           </span>
         </div>
+
+        {/* Channel split (L5) — one annual pool spent in two windows: HS in-season, portal a reserve */}
+        {p.nil.budget && (p.nil.hsNil > 0 || p.nil.portalNil > 0) && (
+          <div className="gm-nil-channels">
+            <span className="gm-channel is-active">
+              <span className="gm-channel-label">High School</span>
+              <span className="gm-channel-amt">{p.nil.hsNil.toLocaleString()}</span>
+            </span>
+            <span className="gm-channel">
+              <span className="gm-channel-label">Portal <span className="gm-channel-note">reserve</span></span>
+              <span className="gm-channel-amt">{p.nil.portalNil.toLocaleString()}</span>
+            </span>
+          </div>
+        )}
         {p.nil.offers.length > 0 ? (
           <div className="gm-offers">
             {p.nil.offers.map((o, i) => (

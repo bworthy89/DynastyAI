@@ -18,6 +18,7 @@ import {
   type StageKey,
 } from "./gm-config.js";
 import type { RecruitView, NilTag, Momentum } from "./recruiting.js";
+import { budgetEnvelope, splitRecruitNil, type ChannelDemand } from "./recruiting-budget.js";
 import { boardHoursSplit } from "./recruiting-hours.js";
 
 const TEAM_UID = 3359508968;
@@ -164,9 +165,12 @@ export interface GmPlan {
     recruitSpent: number;
     phase: NilPhase;
     tilt: NilTilt;
+    budget: { total: number; available: number; committed: number; breakdown: { facilityMaintenance: number; rosterNil: number; recruitNil: number } }; // L2 envelope
     recruitBudget: number; // recruit-NIL budget this cycle
     recruitSuggested: number; // Dynasty Points the suggested offers commit
     recruitFunded: number; // how many board targets got an offer
+    hsNil: number; // L5 · recruit-NIL pool split to the HS channel
+    portalNil: number; // L5 · recruit-NIL pool split to the portal channel
     rosterBudget: number; // roster-NIL budget (retention)
     offers: { position: string; name: string; amount: number; tag: NilTag }[]; // funded, highest first
     recruitStrategy: string;
@@ -514,20 +518,28 @@ function classPlan(analysis: RosterAnalysis): Pick<GmPlan["recruitingClass"], "t
 
 /** Compute the full GM plan deterministically from the save. Prose fields are
  *  left as deterministic defaults here; the AI GM layer overlays richer prose. */
-export function buildGmPlan(provider: RecordProvider, analysis: RosterAnalysis, board: RecruitingBoard): GmPlan {
+export function buildGmPlan(
+  provider: RecordProvider,
+  analysis: RosterAnalysis,
+  board: RecruitingBoard,
+  boardDemand: ChannelDemand = { hsTotal: 0, portalTotal: 0 },
+): GmPlan {
   const teamRow = findUserTeamRow(provider.records(TEAM_UID));
 
-  const budget = num(teamRow["ProgramPointBudget"]);
-  const remaining = num(teamRow["RemainingProgramPoints"]);
+  // L2 · Dynasty-Points budget envelope — consume the game's own numbers, never
+  // recompute them (see recruiting-budget.ts / design §4).
+  const envelope = budgetEnvelope(teamRow);
+  const budget = envelope.total;
+  const remaining = envelope.available;
+  const maintenance = envelope.breakdown.facilityMaintenance;
+  const rosterNilSpent = envelope.breakdown.rosterNil;
+  const recruitNilSpent = envelope.breakdown.recruitNil;
   const grade = str(teamRow["ProgramPointsBudgetGrade"]) || "—";
   const prestige = num(teamRow["TeamPrestige"]);
   const level = num(teamRow["FacilitiesLevel"]) || 1;
   const tier = facilityTier(level);
   const nextTier = facilityTier(Math.min(5, level + 1));
-  const maintenance = num(teamRow["FacilitiesRenewalCostReserved"]);
   const pending = str(teamRow["PendingFacilityUpgrade"]);
-  const rosterNilSpent = num(teamRow["NILProgramPointsSpent"]);
-  const recruitNilSpent = num(teamRow["RecruitProgramPointsSpent"]);
 
   const stageKey = classifyStage(analysis.stage);
   const effects = rankEffects(analysis, remaining, rosterNilSpent, board.onBoard);
@@ -551,6 +563,9 @@ export function buildGmPlan(provider: RecordProvider, analysis: RosterAnalysis, 
   // Concrete recruit-NIL spend from the enriched board (suggestBoardNil ran in
   // the composition layer, so board.recruits carry suggestedNil).
   const recruitBudget = recruitNilBudget(analysis.blueprint);
+  // L5 · Channel split — fork the recruit-NIL pool into HS vs portal by board
+  // demand (portal weighted, transfers NIL-dominated). Zero demand → 0/0.
+  const channelNil = splitRecruitNil(recruitBudget, boardDemand);
   const funded = board.recruits.filter((r) => r.suggestedNil.amount > 0);
   const recruitSuggested = funded.reduce((s, r) => s + r.suggestedNil.amount, 0);
   const offers = [...funded]
@@ -627,9 +642,12 @@ export function buildGmPlan(provider: RecordProvider, analysis: RosterAnalysis, 
       recruitSpent: recruitNilSpent,
       phase: nilPhase.phase,
       tilt: nilPhase.tilt,
+      budget: { total: envelope.total, available: envelope.available, committed: envelope.committed, breakdown: envelope.breakdown },
       recruitBudget,
       recruitSuggested,
       recruitFunded: funded.length,
+      hsNil: channelNil.hsNil,
+      portalNil: channelNil.portalNil,
       rosterBudget: lines.find((l) => l.key === "rosterNil")?.points ?? 0,
       offers,
       recruitStrategy:

@@ -144,9 +144,15 @@ async function analyzeWith(
     onProgress?.("plan"); // briefing + GM + blueprint + coach are the "season plan"
     const briefing = await buildBriefing(provider, analysis, board, client);
 
+    // Board composition (the "how many" rail) — computed here so the SAME HS/portal
+    // demand sizes both the GM plan's money split and the Ledger's board plan.
+    const roster = analysis.groups.flatMap((g) => g.players);
+    const bp = buildBoardPlan(roster);
+
     // AI GM: the integrated season plan (Dynasty Points, facilities, staff, class
     // shape, hours, NIL). Engine computes every number; the LLM voices the reasoning.
-    const plan = buildGmPlan(provider, analysis, board);
+    // The board demand forks the recruit-NIL pool HS vs portal (money rail, L5).
+    const plan = buildGmPlan(provider, analysis, board, { hsTotal: bp.hsTotal, portalTotal: bp.portalTotal });
     const advisedGm = await applyGmAdvice(plan, analysis, client); // never throws — falls back internally
 
     // Week-to-week recruiting memory: cumulative hours invested + influence movement
@@ -194,8 +200,7 @@ async function analyzeWith(
 
     // 4-year Need-Grid + Board Composition, both off the current roster (the
     // players grouped in the analysis). The Need-Grid routes each hole to a
-    // channel; the board plan sizes the class and splits it HS vs portal.
-    const roster = analysis.groups.flatMap((g) => g.players);
+    // channel; the board plan (bp, computed above) sizes the class + HS/portal split.
     const needGrid = buildNeedGrid(roster).map((g) => ({
       group: g.group,
       name: GROUP_NAMES[g.group],
@@ -203,7 +208,6 @@ async function analyzeWith(
       firstNeedYear: g.firstNeedYear,
       channelHint: g.channelHint,
     }));
-    const bp = buildBoardPlan(roster);
     const boardPlan = {
       returners: bp.returners,
       openSpots: bp.openSpots,
