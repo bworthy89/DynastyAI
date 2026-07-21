@@ -86,6 +86,19 @@ describe("allocateHours — discrete recruiting actions", () => {
     expect(w.recommendLabel).not.toBe(""); // still gets a cheap action, not skipped
   });
 
+  it("computes available from the game's Assigned counter, minus off-cap visits", () => {
+    const visit: RecruitAction = { key: "visit", label: "Visit", hours: 10, offCap: true };
+    const b: RecruitingBoard = { onBoard: 1, hoursTotal: 400, hoursAssigned: 350, recruits: [rec({ name: "V", actions: [visit] })] };
+    const plan = allocateHours(b);
+    expect(plan.stickyCommitted).toBe(350); // trust the game's counter, not a reconstruction
+    expect(plan.available).toBe(40); // 400 − 350 assigned − 10 off-cap visit draw
+  });
+
+  it("never reports negative available (clamps at 0 when the board is maxed)", () => {
+    const b: RecruitingBoard = { onBoard: 0, hoursTotal: 400, hoursAssigned: 420, recruits: [] };
+    expect(allocateHours(b).available).toBe(0);
+  });
+
   it("never recommends past the 50h per-prospect cap", () => {
     const ff: RecruitAction = { key: "ff", label: "Friends & Family", hours: 25 };
     const soft: RecruitAction = { key: "soft", label: "Soft Sell", hours: 20 };

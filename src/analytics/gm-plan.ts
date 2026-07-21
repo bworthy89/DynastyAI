@@ -20,7 +20,6 @@ import type { RecruitView, NilTag, Momentum } from "./recruiting.js";
 import { budgetEnvelope, splitRecruitNil, type ChannelDemand } from "./recruiting-budget.js";
 import { PROSPECT_CAP, ACTIONS, ACTION_LABELS, type RecruitAction } from "./recruiting-actions-config.js";
 import { nextAction, type RecruitHoursCtx } from "./recruiting-hours.js";
-import { boardHoursSplit } from "./recruiting-hours.js";
 
 const TEAM_UID = 3359508968;
 
@@ -389,10 +388,16 @@ export function allocateHours(board: RecruitingBoard): GmHoursPlan {
   const pool = Math.max(0, board.hoursTotal);
   const assigned = Math.max(0, board.hoursAssigned);
 
-  // Returned/sticky split of the weekly pool (rail 6): sticky (influence/pitch)
-  // actions auto-repeat and keep consuming their hours; returned (scout/offer/
-  // visit) free up on advance. available = pool − sticky = free to redeploy.
-  const { stickyCommitted, returnedFreed, available } = boardHoursSplit(pool, board.recruits.flatMap((r) => r.actions ?? []));
+  // The game's own RecruitingHoursAssigned is the authoritative on-cap commitment
+  // (influence + pitches, which auto-repeat). Off-cap visits also draw from the pool
+  // now (but free up next week — the "returned" bucket, not attached to the prospect
+  // afterward). Trust the counter instead of reconstructing sticky from the actions:
+  // the app can't see every committed hour, and that reconstruction was badly
+  // over-reporting free hours (it missed pitches + visits entirely).
+  const offCapHours = board.recruits.flatMap((r) => r.actions ?? []).reduce((s, a) => s + (a.offCap ? a.hours : 0), 0);
+  const stickyCommitted = assigned; // on-cap, auto-repeating
+  const returnedFreed = offCapHours; // off-cap visit draw — freed on advance
+  const available = Math.max(0, pool - assigned - offCapHours);
   const recruits = [...board.recruits].sort((a, b) => b.priority - a.priority || b.winPct - a.winPct);
   const contestable = recruits.filter(isContestable);
 

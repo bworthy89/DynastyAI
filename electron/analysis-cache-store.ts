@@ -15,7 +15,8 @@ import type { AnalyzeResult } from "./api-types.js";
 // sorting, recommendation logic, …). Otherwise a cached result from before the change
 // is still treated as fresh and served, hiding the new behavior on an unchanged save.
 //   v2 (2026-07-20): GM tab now lists recruits in board order + action-dedup fix.
-const CACHE_VERSION = 2;
+//   v3 (2026-07-20): available hours from the game's Assigned counter; pitches/visits read.
+const CACHE_VERSION = 3;
 
 const DIR = () => join(app.getPath("userData"), "analysis-cache");
 const keyFor = (savePath: string): string => createHash("sha256").update(savePath).digest("hex").slice(0, 16);

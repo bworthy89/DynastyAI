@@ -230,13 +230,28 @@ export function readRecruitActions(provider: RecordProvider, target: Row): { all
     if (truthy(target[a.field])) actions.push({ key: a.key, label: a.label, hours: a.hours });
   }
 
-  // Active pitch (SwayPitch enum; "Invalid" = none). Key to the recommender's
-  // soft/hard space (Sway has no recommendation equivalent) so an active pitch
-  // dedups against the pitch it would otherwise re-recommend.
-  const sway = str(target["SwayPitch"]);
-  if (sway && !/^invalid/i.test(sway)) {
-    const pitch: ActionKey = /hard/i.test(sway) ? "hardSell" : /sway/i.test(sway) ? "sway" : "softSell";
-    actions.push({ key: RECO_KEY[pitch] ?? "pitch", label: ACTION_LABELS[pitch], hours: ACTIONS[pitch].hours });
+  // Active pitches live in the ActivePitches[] array (ActiveRecruitingPitch rows,
+  // each carrying an Intensity: SoftSell/HardSell/Sway). The legacy SwayPitch enum
+  // reads "Invalid" even when pitches are active, so read the array — otherwise the
+  // 20–40h pitch hours are invisible and the assigned-hours picture is way off.
+  const pitchArr = provider.refRecord(target["ActivePitches"]);
+  if (pitchArr) {
+    for (const k of Object.keys(pitchArr)) {
+      if (k.startsWith("_")) continue;
+      const p = provider.refRecord(pitchArr[k]);
+      if (!p) continue;
+      const intensity = str(p["Intensity"]);
+      if (!intensity || /invalid/i.test(intensity)) continue;
+      const pitch: ActionKey = /hard/i.test(intensity) ? "hardSell" : /sway/i.test(intensity) ? "sway" : "softSell";
+      actions.push({ key: RECO_KEY[pitch] ?? "pitch", label: ACTION_LABELS[pitch], hours: ACTIONS[pitch].hours });
+    }
+  }
+
+  // A scheduled (upcoming) visit reserves off-cap hours from the team pool now
+  // (proximity-priced — use the config estimate). Off-cap + "returned": it draws this
+  // week but frees up next week, so it's not attached to the prospect afterward.
+  if (isBinRef(target["ScheduledVisit"])) {
+    actions.push({ key: "visit", label: "Visit", hours: ACTIONS.visit.hours, offCap: true });
   }
 
   // An action can surface both as a feedback-log entry AND its queued boolean field

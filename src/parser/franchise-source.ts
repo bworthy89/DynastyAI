@@ -34,6 +34,8 @@ const PRELOAD_UNIQUE_IDS = [
   1725084110, // TalentSubTreeStatus     (per-sub-tree node unlock state)
   3598605949, // RecruitingActionFeedbackEntry[] (per-recruit action list)
   2349105625, // RecruitingActionFeedbackEntry   (an action: HoursSpent + RecruitingActionType)
+  3826510315, // ActiveRecruitingPitch[]         (per-recruit active pitches array)
+  1559900276, // ActiveRecruitingPitch           (a pitch: Intensity SoftSell/HardSell/Sway)
 ];
 
 /** Open a raw CFB 27 dynasty save read-only and expose the tables the app needs
