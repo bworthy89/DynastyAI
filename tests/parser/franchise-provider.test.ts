@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildFranchiseProvider } from "../../src/parser/franchise-source.js";
+import { buildFranchiseProvider, readAllTables } from "../../src/parser/franchise-source.js";
 
 // franchiseSaveProvider opens a raw .sav (not a CI fixture), but its row-mapping +
 // reference-resolution logic is pure once the tables are read. buildFranchiseProvider
@@ -48,5 +48,36 @@ describe("buildFranchiseProvider — resolve references into any table", () => {
     expect(provider.refRecord("0".repeat(32))).toBeNull();
     expect(provider.refRecord("not-a-ref")).toBeNull();
     expect(provider.refRecord(ref(9, 99))).toBeNull(); // no row 99 in the coach table
+  });
+});
+
+describe("readAllTables — suppress madden-franchise's benign generic-schema notice", () => {
+  const SCHEMA_MSG = "Schema doesn't exist for this table. Generating generic schema from table header...";
+  // madden-franchise emits SCHEMA_MSG via console.warn (not console.log) inside
+  // readRecords for tables absent from the bundled schema — reading all tables
+  // surfaces it. It must not spam the app console; unrelated warns must pass through.
+  const warnTable = (uniqueId: number, tableId: number, msg: string) => ({
+    header: { uniqueId, tableId },
+    records: [],
+    readRecords: async () => {
+      console.warn(msg);
+    },
+  });
+
+  it("filters the generic-schema warning while letting other warnings through", async () => {
+    const seen: string[] = [];
+    const orig = console.warn;
+    console.warn = (...a: unknown[]) => {
+      seen.push(String(a[0]));
+    };
+    try {
+      await readAllTables({
+        tables: [warnTable(1, 1, SCHEMA_MSG), warnTable(2, 2, "a real warning")] as never,
+      });
+    } finally {
+      console.warn = orig;
+    }
+    expect(seen.some((s) => s.startsWith("Schema doesn't exist for this table"))).toBe(false);
+    expect(seen).toContain("a real warning");
   });
 });

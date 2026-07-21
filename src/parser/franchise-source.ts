@@ -38,14 +38,17 @@ export async function franchiseSaveProvider(savePath: string): Promise<RecordPro
  *  logs a benign "Schema doesn't exist… generating generic schema" line for tables
  *  not in the bundled schema; that one message is filtered so it can't spam the app
  *  console. Any table that fails to read is skipped rather than aborting the load. */
-async function readAllTables(franchise: {
+export async function readAllTables(franchise: {
   tables?: FranchiseTableLike[];
 }): Promise<FranchiseTableLike[]> {
   const out: FranchiseTableLike[] = [];
-  const origLog = console.log;
-  console.log = (...args: unknown[]) => {
+  // madden-franchise emits this via console.warn (not console.log) inside
+  // readRecords for tables absent from the bundled schema; filter that one line so
+  // it doesn't spam the app console, while letting every other warning through.
+  const origWarn = console.warn;
+  console.warn = (...args: unknown[]) => {
     if (typeof args[0] === "string" && args[0].startsWith("Schema doesn't exist for this table")) return;
-    origLog(...args);
+    origWarn(...args);
   };
   try {
     for (const table of franchise.tables ?? []) {
@@ -57,7 +60,7 @@ async function readAllTables(franchise: {
       out.push(table);
     }
   } finally {
-    console.log = origLog;
+    console.warn = origWarn;
   }
   return out;
 }
