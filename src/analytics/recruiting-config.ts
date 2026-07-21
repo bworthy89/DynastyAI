@@ -19,8 +19,11 @@ export const FACTOR_FLOOR = 0.15;
 /** How many ranked prospects the board shows (the rest are summarized as a count). */
 export const BOARD_LIMIT = 25;
 
-/** Development-trait → factor value. */
+/** Development-trait → factor value. Keys are real CFB27 TraitDevelopment enum
+ *  members (Normal / College_Impact / College_Star / College_Elite); College_Elite
+ *  is the top dev tier. Hidden/unknown traits fall back to Normal in devFactor. */
 export const DEV_VALUE: Record<string, number> = {
+  College_Elite: 1.0,
   College_Star: 1.0,
   College_Impact: 0.75,
   Normal: 0.4,

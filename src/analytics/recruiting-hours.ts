@@ -115,7 +115,7 @@ const INTENSITY_MID = 0.5;
 const MOMENTUM_NUDGE = 0.08; // sliding races push a tier harder; gaining ones ease off
 
 export interface RecruitHoursCtx {
-  stage: "top10" | "top5" | "top3" | "verbal" | "hard" | "signed" | "unknown";
+  stage: "top10" | "top5" | "top3" | "battle" | "verbal" | "hard" | "signed" | "unknown";
   priority: number; // 0..100
   winPct: number; // 0..100
   hasScholarship: boolean;

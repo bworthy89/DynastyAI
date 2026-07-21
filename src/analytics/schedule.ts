@@ -18,6 +18,17 @@ const num = (v: unknown): number => {
 const str = (v: unknown): string => (v == null ? "" : String(v));
 const isTrue = (v: unknown): boolean => v === true || v === "true";
 
+/** GameStatus values that mean the game has a final result (vs unplayed /
+ *  scheduled / unscheduled). Guarded against the real enum in
+ *  tests/parser/schema-guard.test.ts. */
+export const PLAYED_GAME_STATUSES = ["AwayWon", "HomeWon", "Tied", "StatsReported"] as const;
+const PLAYED = new Set<string>(PLAYED_GAME_STATUSES);
+
+/** True when a SeasonGame's GameStatus is a terminal result state. */
+export function isGamePlayed(status: string): boolean {
+  return PLAYED.has(status);
+}
+
 export interface MatchupPreview {
   teamOvr: number;
   oppOvr: number;
@@ -123,7 +134,7 @@ export function analyzeSchedule(provider: RecordProvider): Schedule {
     const opp = metaByIndex.get(isHome ? away : home) ?? UNKNOWN_TEAM;
 
     const status = str(g["GameStatus"]);
-    const played = status !== "" && status !== "Unplayed";
+    const played = isGamePlayed(status);
     const homeScore = num(g["HomeScore"]) + num(g["HomeScoreOT"]);
     const awayScore = num(g["AwayScore"]) + num(g["AwayScoreOT"]);
     const teamScore = isHome ? homeScore : awayScore;

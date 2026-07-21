@@ -58,9 +58,14 @@ const bool = (v: unknown): boolean => v === true || v === "true" || v === 1;
 export const recruitKey = (name: string, position: string, nationalRank = 0): string =>
   (nationalRank > 0 ? `${position}|${name}|${nationalRank}` : `${position}|${name}`).toLowerCase();
 
-const HEALTHY = new Set(["", "invalid_", "healthy", "none", "probable"]);
+// The real CFB27 InjuryStatus enum is Injured / Uninjured / EarlyReturn /
+// Undiagnosed — only "Uninjured" means healthy (verified against the bundled
+// schema; guarded in tests/parser/schema-guard.test.ts). An empty/unset status is
+// also treated as healthy.
+export const HEALTHY_INJURY_STATUSES = ["Uninjured"] as const;
+const HEALTHY = new Set<string>(["", ...HEALTHY_INJURY_STATUSES.map((s) => s.toLowerCase())]);
 
-function playerInjured(p: Row): boolean {
+export function playerInjured(p: Row): boolean {
   if (bool(p["IsInjuredReserve"])) return true;
   if (num(p["TotalInjuryDuration"]) > 0) return true;
   const st = str(p["InjuryStatus"]).toLowerCase();

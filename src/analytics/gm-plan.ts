@@ -318,11 +318,22 @@ function activeConfigKeys(r: RecruitView): RecruitAction[] {
   return (r.actions ?? []).map((a) => ACTIVE_TO_CONFIG[a.key]).filter(Boolean) as RecruitAction[];
 }
 
+/** ScholarshipStatus values that mean an active scholarship offer is out (vs
+ *  None / Revoked / Invalid). Guarded against the real enum in
+ *  tests/parser/schema-guard.test.ts. */
+export const SCHOLARSHIP_ACTIVE_STATUSES = ["New", "Offered", "Committed"] as const;
+
+const SCHOLARSHIP_ACTIVE = new Set<string>(SCHOLARSHIP_ACTIVE_STATUSES);
+
+/** True when the prospect has an active scholarship offer. */
+export function hasScholarship(status: string): boolean {
+  return SCHOLARSHIP_ACTIVE.has(status);
+}
+
 /** Hours a NEW action may add this week without busting the per-prospect cap
  *  (50, or 55 with a scholarship offered) — the cap minus what's already committed. */
 function capRoomFor(r: RecruitView): number {
-  const hasScholarship = r.scholarship !== "None" && r.scholarship !== "";
-  const cap = hasScholarship ? PROSPECT_CAP.withScholarship : PROSPECT_CAP.base;
+  const cap = hasScholarship(r.scholarship) ? PROSPECT_CAP.withScholarship : PROSPECT_CAP.base;
   return Math.max(0, cap - Math.max(0, r.allocatedHours ?? 0));
 }
 
@@ -335,7 +346,7 @@ function toHoursCtx(r: RecruitView): RecruitHoursCtx {
     stage: r.stage,
     priority: r.priority,
     winPct: r.winPct,
-    hasScholarship: r.scholarship !== "None" && r.scholarship !== "",
+    hasScholarship: hasScholarship(r.scholarship),
     canOffer: false, // offers are the money rail, not the hours plan
     scouted: true, // scouting signal not yet plumbed → assume scouted (no scout spam)
     dealbreakerOk: true, // dealbreaker not yet on RecruitView → don't gate here

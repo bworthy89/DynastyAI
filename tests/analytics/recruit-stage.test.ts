@@ -20,6 +20,14 @@ describe("parseRecruitStage — normalize the CFB27 commitment funnel", () => {
     expect(parseRecruitStage("SIGNED")).toBe("signed");
   });
 
+  it("maps the real CFB27 enum spellings, including the contested 'Battle' stage", () => {
+    // Verified against schema 468: Top10/Top5/Top3/Battle/SoftCommitted/HardCommitted/Signed
+    expect(parseRecruitStage("Battle")).toBe("battle");
+    expect(parseRecruitStage("SoftCommitted")).toBe("verbal");
+    expect(parseRecruitStage("HardCommitted")).toBe("hard");
+    expect(parseRecruitStage("Signed")).toBe("signed");
+  });
+
   it("treats the guide's 'Open' label as the Top 10 baseline", () => {
     expect(parseRecruitStage("OPEN")).toBe("top10");
   });

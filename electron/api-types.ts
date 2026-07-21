@@ -121,7 +121,7 @@ export interface RecruitView {
     floorRaised: boolean;
   };
   suggestedNil: { amount: number; pct: number; tag: "ask" | "push" | "hold" | "none" };
-  stage: "top10" | "top5" | "top3" | "verbal" | "hard" | "signed" | "unknown";
+  stage: "top10" | "top5" | "top3" | "battle" | "verbal" | "hard" | "signed" | "unknown";
   stageLabel: string; // "" when unknown
   flip: { locked: boolean; note: string };
 }

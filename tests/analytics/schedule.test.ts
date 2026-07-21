@@ -23,7 +23,7 @@ const game = (over: Partial<Row>): Row => ({ _row: 0, _isEmpty: false, SeasonWee
 
 const games: Row[] = [
   game({ SeasonWeek: 3, HomeTeam: "t1", AwayTeam: "t27", GameStatus: "Unplayed" }), // @ Alabama, upcoming
-  game({ SeasonWeek: 1, HomeTeam: "t27", AwayTeam: "t2", GameStatus: "Played", HomeScore: 35, AwayScore: 14 }), // vs SMU, won
+  game({ SeasonWeek: 1, HomeTeam: "t27", AwayTeam: "t2", GameStatus: "HomeWon", HomeScore: 35, AwayScore: 14 }), // vs SMU, won (FSU home)
 ];
 
 const provider: RecordProvider = {

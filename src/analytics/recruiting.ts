@@ -56,8 +56,9 @@ export function assessTargetNil(expectation: number, original: number, offer: nu
 }
 
 /** The CFB27 commitment funnel. The save's RecruitStage baseline is "Top10"
- *  (verified) and narrows Top10 → Top5 → Top3 → Verbal → Hard Commit → Signed. */
-export type FunnelStage = "top10" | "top5" | "top3" | "verbal" | "hard" | "signed" | "unknown";
+ *  (verified) and narrows Top10 → Top5 → Top3 → Battle → SoftCommitted (verbal) →
+ *  HardCommitted → Signed. "Battle" is the contested pre-commit stage. */
+export type FunnelStage = "top10" | "top5" | "top3" | "battle" | "verbal" | "hard" | "signed" | "unknown";
 
 /**
  * Normalize the save's RecruitStage into the funnel. "Top10" and "Invalid" are
@@ -73,6 +74,7 @@ export function parseRecruitStage(v: unknown): FunnelStage {
   if (s.includes("SIGN")) return "signed";
   if (s.includes("HARD")) return "hard";
   if (s.includes("VERBAL") || s.includes("SOFT")) return "verbal";
+  if (s.includes("BATTLE")) return "battle"; // real contested pre-commit stage
   if (s.includes("TOP")) {
     if (s.includes("3")) return "top3";
     if (s.includes("5")) return "top5";
@@ -86,6 +88,7 @@ const FUNNEL_LABEL: Record<FunnelStage, string> = {
   top10: "Top 10",
   top5: "Top 5",
   top3: "Top 3",
+  battle: "Battle",
   verbal: "Verbal",
   hard: "Hard Commit",
   signed: "Signed",
@@ -93,6 +96,13 @@ const FUNNEL_LABEL: Record<FunnelStage, string> = {
 };
 export function funnelStageLabel(stage: FunnelStage): string {
   return FUNNEL_LABEL[stage];
+}
+
+/** Development-trait → 0..1 recruiting factor. Unknown/hidden traits fall back to
+ *  the Normal value. DEV_VALUE keys are guarded against the real TraitDevelopment
+ *  enum in tests/parser/schema-guard.test.ts. */
+export function devFactor(dev: string): number {
+  return DEV_VALUE[dev] ?? DEV_VALUE.Normal;
 }
 
 export interface FlipGuidance {
@@ -118,6 +128,8 @@ export function flipGuidance(stage: FunnelStage, youLead: boolean): FlipGuidance
         : { locked: false, note: "verbal elsewhere — out-earn the leader before Early Signing Day to flip" };
     case "top3":
       return { locked: false, note: youLead ? "leading the Top 3" : "in the Top 3 — keep earning" };
+    case "battle":
+      return { locked: false, note: youLead ? "leading a recruiting battle" : "in a recruiting battle — keep earning" };
     case "top5":
       return { locked: false, note: "in the Top 5" };
     default:
@@ -603,7 +615,7 @@ export function analyzeRecruiting(provider: RecordProvider, groups: GroupSignal[
     // target as "Drop" and over-size its NIL push).
     const contest = you + topRival;
     const commit = clamp01(contest > 0 ? you / contest : 0.5);
-    const devV = DEV_VALUE[dev] ?? 0.4;
+    const devV = devFactor(dev);
 
     const score = weightedGeomean([
       { v: talent, w: FACTOR_WEIGHTS.talent },
