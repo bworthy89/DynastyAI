@@ -13,63 +13,99 @@ const CFB27_READONLY = {
   saveOnChange: false,
 } as const;
 
-// Tables the app reads, by stable uniqueId. Roster + program (engine/blueprint)
-// and recruiting (war room). All are read once up front so the provider can serve
-// records and resolve references synchronously (madden-franchise reads are async).
-const PRELOAD_UNIQUE_IDS = [
-  3123991521, // SeasonInfo
-  3359508968, // Team
-  1612938518, // Player
-  1873209313, // Recruit
-  3789266353, // ProspectTargetSchool  (TeamId, TeamInfluence)
-  2332540366, // ProspectTargetSchool[] (top-schools array)
-  220276943, // RecruitingBoard         (per-team hours budget)
-  3987156317, // UserRecruitTarget       (the user's actual board targets)
-  2412159097, // RecruitTarget[]          (the board's on-screen order → UserRecruitTarget refs)
-  1860529246, // Coach                   (HC + coordinators for the AI GM plan)
-  4049338978, // SeasonGame              (the schedule + results — Dynasty Hub)
-  2377187865, // Stadium                 (venue names for matchup previews)
-  1386036480, // ActiveTalentTree        (the user coach's talent tree — Coach Point advisor)
-  1474184911, // TalentSubTreeStatus[]   (the coach's sub-tree list)
-  1725084110, // TalentSubTreeStatus     (per-sub-tree node unlock state)
-  3598605949, // RecruitingActionFeedbackEntry[] (per-recruit action list)
-  2349105625, // RecruitingActionFeedbackEntry   (an action: HoursSpent + RecruitingActionType)
-  3826510315, // ActiveRecruitingPitch[]         (per-recruit active pitches array)
-  1559900276, // ActiveRecruitingPitch           (a pitch: Intensity SoftSell/HardSell/Sway)
-];
+/** The minimal shape of an already-read madden-franchise table the provider needs. */
+interface FranchiseTableLike {
+  header: { uniqueId: number; tableId: number };
+  records: unknown[];
+}
 
-/** Open a raw CFB 27 dynasty save read-only and expose the tables the app needs
- *  as a synchronous RecordProvider with reference resolution. */
+/** Open a raw CFB 27 dynasty save read-only and expose its tables as a synchronous
+ *  RecordProvider with reference resolution.
+ *
+ *  Every table is read up front (record *structure* only — field values decode
+ *  lazily on first access, so this stays fast). That lets `refRecord` resolve a
+ *  reference into ANY table, matching jsonFolderProvider, which already loads any
+ *  table by tableId on demand. The old fixed allowlist could only resolve refs
+ *  into ~19 preloaded tables, so a ref into any other table silently returned null
+ *  on the raw path while working on the JSON path — a parity hazard now removed. */
 export async function franchiseSaveProvider(savePath: string): Promise<RecordProvider> {
   const franchise = await Franchise.create(savePath, CFB27_READONLY);
+  const tables = await readAllTables(franchise);
+  return buildFranchiseProvider(tables);
+}
 
-  const byUniqueId = new Map<number, Row[]>();
-  const rowByTableId = new Map<number, Map<number, Row>>();
+/** Read every table's records (structure only; ~2s on a full save). madden-franchise
+ *  logs a benign "Schema doesn't exist… generating generic schema" line for tables
+ *  not in the bundled schema; that one message is filtered so it can't spam the app
+ *  console. Any table that fails to read is skipped rather than aborting the load. */
+async function readAllTables(franchise: {
+  tables?: FranchiseTableLike[];
+}): Promise<FranchiseTableLike[]> {
+  const out: FranchiseTableLike[] = [];
+  const origLog = console.log;
+  console.log = (...args: unknown[]) => {
+    if (typeof args[0] === "string" && args[0].startsWith("Schema doesn't exist for this table")) return;
+    origLog(...args);
+  };
+  try {
+    for (const table of franchise.tables ?? []) {
+      try {
+        await (table as unknown as { readRecords(): Promise<unknown> }).readRecords();
+      } catch {
+        continue;
+      }
+      out.push(table);
+    }
+  } finally {
+    console.log = origLog;
+  }
+  return out;
+}
 
-  for (const uniqueId of PRELOAD_UNIQUE_IDS) {
-    const table = franchise.getTableByUniqueId(uniqueId);
-    if (!table) continue; // tolerate a schema/table that isn't present
-    await table.readRecords();
-    const tableId: number = table.header.tableId;
-    const { rows, map } = extractRows(table);
-    byUniqueId.set(uniqueId, rows);
-    rowByTableId.set(tableId, map);
+/** Build a RecordProvider over already-read tables. Pure (no I/O), so it's unit
+ *  testable without a save file. Rows are extracted (fields decoded) lazily per
+ *  table on first access and cached, so only tables actually read pay the cost. */
+export function buildFranchiseProvider(tables: FranchiseTableLike[]): RecordProvider {
+  const tableByUniqueId = new Map<number, FranchiseTableLike>();
+  const tableByTableId = new Map<number, FranchiseTableLike>();
+  for (const t of tables) {
+    // First-wins on a collision, matching jsonFolderProvider (tableIds and
+    // uniqueIds are unique per table, so this is just defensive).
+    if (!tableByUniqueId.has(t.header.uniqueId)) tableByUniqueId.set(t.header.uniqueId, t);
+    if (!tableByTableId.has(t.header.tableId)) tableByTableId.set(t.header.tableId, t);
+  }
+
+  const extracted = new Map<number, { rows: Row[]; map: Map<number, Row> }>();
+  function extractFor(table: FranchiseTableLike): { rows: Row[]; map: Map<number, Row> } {
+    const tid = table.header.tableId;
+    let e = extracted.get(tid);
+    if (!e) {
+      e = extractRows(table);
+      extracted.set(tid, e);
+    }
+    return e;
   }
 
   return {
-    records: (uniqueId) => byUniqueId.get(uniqueId) ?? [],
+    records: (uniqueId) => {
+      const t = tableByUniqueId.get(uniqueId);
+      return t ? extractFor(t).rows : [];
+    },
     refRecord: (ref) => {
       const d = decodeRef(typeof ref === "string" ? ref : "");
-      return d ? rowByTableId.get(d.tableId)?.get(d.row) ?? null : null;
+      if (!d) return null;
+      const t = tableByTableId.get(d.tableId);
+      return t ? extractFor(t).map.get(d.row) ?? null : null;
     },
   };
 }
 
-function extractRows(table: any): { rows: Row[]; map: Map<number, Row> } {
-  const fields = firstRecordFieldNames(table);
+function extractRows(table: FranchiseTableLike): { rows: Row[]; map: Map<number, Row> } {
+  const records = (table.records ?? []) as Array<Record<string, unknown> & { index: number; isEmpty: boolean; fields?: Record<string, unknown> }>;
+  const fields = firstRecordFieldNames(records);
   const rows: Row[] = [];
   const map = new Map<number, Row>();
-  for (const record of table.records ?? []) {
+  for (const record of records) {
     if (record.isEmpty) continue;
     const row: Row = { _row: record.index, _isEmpty: false };
     for (const name of fields) {
@@ -86,8 +122,8 @@ function extractRows(table: any): { rows: Row[]; map: Map<number, Row> } {
   return { rows, map };
 }
 
-function firstRecordFieldNames(table: any): string[] {
-  for (const record of table.records ?? []) {
+function firstRecordFieldNames(records: Array<{ isEmpty: boolean; fields?: Record<string, unknown> }>): string[] {
+  for (const record of records) {
     if (!record || record.isEmpty) continue;
     const names = Object.keys(record.fields ?? {});
     if (names.length) return names;
