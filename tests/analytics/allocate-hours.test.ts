@@ -86,12 +86,12 @@ describe("allocateHours — discrete recruiting actions", () => {
     expect(w.recommendLabel).not.toBe(""); // still gets a cheap action, not skipped
   });
 
-  it("computes available from the game's Assigned counter, minus off-cap visits", () => {
+  it("computes available as Total − Assigned; off-cap visits are NOT subtracted", () => {
     const visit: RecruitAction = { key: "visit", label: "Visit", hours: 10, offCap: true };
     const b: RecruitingBoard = { onBoard: 1, hoursTotal: 400, hoursAssigned: 350, recruits: [rec({ name: "V", actions: [visit] })] };
     const plan = allocateHours(b);
-    expect(plan.stickyCommitted).toBe(350); // trust the game's counter, not a reconstruction
-    expect(plan.available).toBe(40); // 400 − 350 assigned − 10 off-cap visit draw
+    expect(plan.stickyCommitted).toBe(350); // the game's own on-cap counter
+    expect(plan.available).toBe(50); // 400 − 350; visits are future-dated/uncosted, not subtracted
   });
 
   it("never reports negative available (clamps at 0 when the board is maxed)", () => {

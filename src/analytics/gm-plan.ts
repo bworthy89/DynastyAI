@@ -388,16 +388,19 @@ export function allocateHours(board: RecruitingBoard): GmHoursPlan {
   const pool = Math.max(0, board.hoursTotal);
   const assigned = Math.max(0, board.hoursAssigned);
 
-  // The game's own RecruitingHoursAssigned is the authoritative on-cap commitment
-  // (influence + pitches, which auto-repeat). Off-cap visits also draw from the pool
-  // now (but free up next week — the "returned" bucket, not attached to the prospect
-  // afterward). Trust the counter instead of reconstructing sticky from the actions:
-  // the app can't see every committed hour, and that reconstruction was badly
-  // over-reporting free hours (it missed pitches + visits entirely).
+  // The game's own RecruitingHoursAssigned is the authoritative "hours left to assign"
+  // basis: it equals, to the hour, the live sum of on-cap sticky actions (influence +
+  // pitches, which auto-repeat weekly). available = pool − assigned, full stop.
+  //
+  // Do NOT subtract off-cap visits. They're future-dated (scheduled for a later week),
+  // log 0h, and carry no stored cost — subtracting a count×constant estimate every
+  // week pins available at 0 (sticky assigned auto-refills to near-pool). Scholarships
+  // and visits are the "returned" bucket: one-time draws that free up next advance, not
+  // ongoing commitments. offCapHours is kept only for the informational display.
   const offCapHours = board.recruits.flatMap((r) => r.actions ?? []).reduce((s, a) => s + (a.offCap ? a.hours : 0), 0);
-  const stickyCommitted = assigned; // on-cap, auto-repeating
-  const returnedFreed = offCapHours; // off-cap visit draw — freed on advance
-  const available = Math.max(0, pool - assigned - offCapHours);
+  const stickyCommitted = assigned; // on-cap, auto-repeating (the game's own counter)
+  const returnedFreed = offCapHours; // off-cap / scheduled visits — informational only
+  const available = Math.max(0, pool - assigned);
   const recruits = [...board.recruits].sort((a, b) => b.priority - a.priority || b.winPct - a.winPct);
   const contestable = recruits.filter(isContestable);
 
