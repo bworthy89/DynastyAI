@@ -37,3 +37,16 @@ export const FACILITIES_DEV_MULT = { min: 0.8, max: 1.3 };
 
 /** Scholarship roster limit — the ceiling for the top-line class-size target. */
 export const ROSTER_LIMIT = 85;
+
+/** Draft (early-declare) risk — a returning JUNIOR with a high projected OVR may
+ *  leave for the NFL a year early: attrition BEYOND the graduation clock. EA's
+ *  AbsoluteGoProChance reads -1 in preseason, so this falls back to OVR bands
+ *  until that field is plumbed through parser→domain. */
+export const DRAFT_RISK_OVR = { med: 84, high: 88 };
+
+/** Portal (playing-time) risk — a usable player buried below his group's target
+ *  depth is a transfer-portal flight risk. `minOverall` filters walk-on-level
+ *  depth we wouldn't miss; a player is "buried" by how many spots his OVR rank
+ *  sits past the group target (the projected rotation): >= med spots → med risk,
+ *  >= high spots → high. Heuristic until AbsoluteTransferChance is plumbed in. */
+export const PORTAL_RISK = { minOverall: 72, buriedSpots: { med: 1, high: 3 } };
