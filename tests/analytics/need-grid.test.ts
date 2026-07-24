@@ -59,3 +59,63 @@ describe("buildNeedGrid", () => {
     expect(qb.years[0].assumptions.some((a) => /no incoming recruits/i.test(a))).toBe(true);
   });
 });
+
+describe("buildNeedGrid — attrition risk (§3)", () => {
+  it("flags a high-OVR junior as an NFL early-declare (draft) risk", () => {
+    const qb = groupOf(buildNeedGrid([mk("QB", "Junior", 90)]), "QB");
+    expect(qb.atRisk).toHaveLength(1);
+    expect(qb.atRisk[0]).toMatchObject({ kind: "draft", leaveRisk: "high", suggestedChannel: "portal", yearsOut: 1 });
+  });
+
+  it("does not flag a modest junior, and never flags a senior for draft (graduation already models it)", () => {
+    expect(groupOf(buildNeedGrid([mk("QB", "Junior", 78)]), "QB").atRisk).toHaveLength(0);
+    expect(groupOf(buildNeedGrid([mk("QB", "Senior", 95)]), "QB").atRisk).toHaveLength(0);
+  });
+
+  it("flags a usable player buried below the group's rotation as a portal (playing-time) risk", () => {
+    // QB target = 3; four sophomores → the 4th is one slot past the rotation.
+    const grid = buildNeedGrid([mk("QB", "Sophomore", 85), mk("QB", "Sophomore", 84), mk("QB", "Sophomore", 83), mk("QB", "Sophomore", 82)]);
+    const risks = groupOf(grid, "QB").atRisk;
+    expect(risks).toHaveLength(1);
+    expect(risks[0]).toMatchObject({ kind: "portal", leaveRisk: "med", suggestedChannel: "portal" });
+  });
+
+  it("escalates a deeply buried player to high portal risk", () => {
+    const roster = Array.from({ length: 6 }, (_, i) => mk("QB", "Sophomore", 85 - i));
+    const risks = groupOf(buildNeedGrid(roster), "QB").atRisk;
+    expect(risks.some((r) => r.kind === "portal" && r.leaveRisk === "high")).toBe(true);
+  });
+
+  it("ignores buried players below the keep-worth OVR floor", () => {
+    const grid = buildNeedGrid([mk("QB", "Sophomore", 85), mk("QB", "Sophomore", 84), mk("QB", "Sophomore", 83), mk("QB", "Sophomore", 60)]);
+    expect(groupOf(grid, "QB").atRisk).toHaveLength(0);
+  });
+
+  it("notes elevated attrition risk in the projection's assumptions", () => {
+    const qb = groupOf(buildNeedGrid([mk("QB", "Junior", 90)]), "QB");
+    expect(qb.years.every((y) => y.assumptions.some((a) => /draft\/portal risk/i.test(a)))).toBe(true);
+  });
+
+  it("routes a below-draft-grade junior who is buried to portal (playing-time) risk", () => {
+    // 80 OVR junior sits below the draft band (84) but past the QB rotation → portal, not draft.
+    const roster = [mk("QB", "Sophomore", 85), mk("QB", "Sophomore", 84), mk("QB", "Sophomore", 83), { ...mk("QB", "Junior", 80), row: 9 }];
+    const risks = groupOf(buildNeedGrid(roster), "QB").atRisk;
+    expect(risks).toHaveLength(1);
+    expect(risks[0]).toMatchObject({ kind: "portal", leaveRisk: "med", playerId: 9 });
+  });
+
+  it("lets draft risk dominate portal for a buried draft-eligible junior, deterministically by row on ties", () => {
+    const roster = [1, 2, 3, 4].map((row) => ({ ...mk("QB", "Junior", 90), row }));
+    const risks = groupOf(buildNeedGrid(roster), "QB").atRisk;
+    expect(risks).toHaveLength(4); // the 4th, though buried, is draft (not portal) — draft dominates
+    expect(risks.every((r) => r.kind === "draft" && r.leaveRisk === "high")).toBe(true);
+    expect(risks.map((r) => r.playerId)).toEqual([1, 2, 3, 4]); // OVR ties break by row asc → stable
+  });
+
+  it("is deterministic and empty when nothing is at risk", () => {
+    const a = buildNeedGrid([mk("WR", "Freshman", 70)]);
+    const b = buildNeedGrid([mk("WR", "Freshman", 70)]);
+    expect(a).toEqual(b);
+    expect(groupOf(a, "WR").atRisk).toHaveLength(0);
+  });
+});
