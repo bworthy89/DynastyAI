@@ -1824,12 +1824,49 @@ footer em {
   line-height: 1.5;
   color: var(--muted);
 }
+/* Hours rows: .gm-hour-meta is white-space:nowrap and sits in the grid's auto
+   track, so once the row can't fit on one line (~660px and below — this
+   includes phones in landscape) its one-line width forces the row, and the
+   page, past the viewport. Restack the row: hours + who on the first line,
+   meta wrapped onto its own line beneath (aligned under the who column). */
+@media (max-width: 720px) {
+  .gm-hour {
+    grid-template-columns: 54px 1fr;
+    grid-template-areas:
+      "num who"
+      "meta meta";
+    row-gap: 3px;
+  }
+  .gm-hour-num {
+    grid-area: num;
+  }
+  .gm-hour-who {
+    grid-area: who;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .gm-hour-meta {
+    grid-area: meta;
+    flex-wrap: wrap;
+    white-space: normal;
+    padding-left: 66px;
+  }
+}
 @media (max-width: 640px) {
   .gm-split {
     grid-template-columns: 1fr;
   }
   .gm-line {
     grid-template-columns: 100px 1fr 96px;
+  }
+  /* NIL channel boxes: two side-by-side flex items that can't shrink below the
+     big serif amount on the narrowest phones — let them wrap to a stack. */
+  .gm-nil-channels {
+    flex-wrap: wrap;
+  }
+  .gm-channel {
+    flex: 1 1 150px;
+    min-width: 0;
   }
 }
 
